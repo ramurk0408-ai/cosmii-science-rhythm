@@ -1,0 +1,7 @@
+design/
+.local/
+node_modules/
+.env
+.env.*
+*.log
+__pycache__/

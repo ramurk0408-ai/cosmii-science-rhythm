@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>黒渦騎士団 ― リズム調査（プロトタイプ）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;700&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* 黒渦騎士団 ― 法則＝譜面のルール
+   振り子の塔：鐘は振り子がまん中を通るときだけ鳴る
+   粒の舞踏会：テンポは温度で決まる。すがたが変わる間は温度もテンポも止まる */
+:root{--bg:#fbfaf6;--paper:#fff;--ink:#16152b;--sub:#6f6d88;--line:#e4e2ee;--soft:#f3f2f9;--gold:#e5a019;--gold2:#ffd56a;--vortex:#6a3fd0;--ok:#1f9a6a;--bad:#d2493f;--fire:#e8622c;--ice:#4a90d9}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Meiryo",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+button{font:inherit;color:inherit;cursor:pointer}
+.app{height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr)}
+header{display:flex;align-items:center;gap:12px;padding:10px max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left));border-bottom:1px solid var(--line);background:var(--paper)}
+.logo{display:flex;align-items:center;gap:10px}
+.logo svg{animation:spin 20s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(-360deg)}}
+.logo b{display:block;font-weight:900;font-size:19px;letter-spacing:.06em;line-height:1.1}
+.logo span{display:block;font-size:12px;color:var(--sub)}
+header .sp{flex:1}
+.hbtn{border:1px solid var(--line);background:var(--paper);border-radius:999px;padding:7px 14px;font-size:14px;font-weight:700}
+.hbtn:hover{background:var(--soft)}
+main{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:0}
+body:not([data-mode=lab]) main{grid-template-columns:minmax(0,1fr)}
+body:not([data-mode=lab]) #lab{display:none}
+.stage{position:relative;min-height:0;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+
+/* 実験パネル */
+#lab{border-left:1px solid var(--line);background:var(--paper);padding:14px 16px;display:flex;flex-direction:column;gap:12px;overflow:auto}
+.target{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--ink);color:#fff;border-radius:14px;padding:10px 14px}
+.target small{display:block;font-size:12px;opacity:.75}
+.target b{font:700 30px/1 Outfit,sans-serif}
+.target .goal{font-size:13px;font-weight:700;text-align:right;line-height:1.35}
+.ctrl label{display:block;font-weight:700;font-size:14px;margin-bottom:5px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 0 auto;min-width:52px;border:1.5px solid var(--line);background:var(--paper);border-radius:10px;padding:8px 6px;font:600 15px Outfit,"Zen Maru Gothic",sans-serif}
+.seg button[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:#fff}
+.seg.heat button{font-family:"Zen Maru Gothic",sans-serif;font-weight:700;padding:10px 6px}
+.seg.heat button[data-v="1"][aria-pressed=true]{background:var(--fire);border-color:var(--fire)}
+.seg.heat button[data-v="-1"][aria-pressed=true]{background:var(--ice);border-color:var(--ice)}
+.meter{border:1.5px solid var(--line);border-radius:14px;padding:10px 14px;display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
+.meter div small{display:block;font-size:12px;color:var(--sub)}
+.meter div b{font:700 24px/1.1 Outfit,"Zen Maru Gothic",sans-serif}
+.meter .wide{grid-column:1/-1}
+.meter .wide b{font-size:17px}
+.meter .hint{grid-column:1/-1;font-size:13px;font-weight:700}
+.meter .hint.ok{color:var(--ok)}
+#ref{border:1.5px dashed var(--sub);background:transparent;border-radius:12px;padding:9px;font-weight:700;font-size:14px}
+#ref[aria-pressed=true]{border-style:solid;border-color:var(--gold);background:#fff7e3}
+.note h3{margin:0 0 6px;font-size:14px;display:flex;align-items:center;gap:6px}
+.note table{width:100%;border-collapse:collapse;font-size:13px}
+.note th{font-weight:700;color:var(--sub);text-align:right;padding:3px 4px;border-bottom:1px solid var(--line)}
+.note td{text-align:right;padding:4px;border-bottom:1px dashed var(--line);font-family:Outfit,"Zen Maru Gothic",sans-serif}
+.note tr.hit td{background:#fff3d0;font-weight:700}
+.note .empty{color:var(--sub);font-size:13px;padding:6px 0}
+.checks{display:flex;flex-direction:column;gap:3px;font-size:13px;margin-top:8px}
+.checks span{color:var(--sub)}
+.checks span.on{color:var(--ink);font-weight:700}
+#go{margin-top:auto;border:0;border-radius:14px;padding:14px;font-weight:900;font-size:18px;background:var(--gold);color:var(--ink);box-shadow:0 6px 0 #b67b0c}
+#go:disabled{background:var(--soft);color:var(--sub);box-shadow:0 6px 0 var(--line);cursor:not-allowed}
+#go:not(:disabled):active{transform:translateY(4px);box-shadow:0 2px 0 #b67b0c}
+
+/* 相棒 */
+#talk{position:absolute;left:12px;bottom:12px;display:flex;align-items:flex-end;gap:6px;max-width:min(520px,calc(100% - 24px));pointer-events:none;transition:opacity .25s}
+#talk img{width:92px;height:92px;object-fit:cover;object-position:50% 8%;border-radius:50%;background:#efeefa;border:3px solid #fff;box-shadow:0 6px 18px -8px rgba(22,21,43,.4);flex:none}
+#talk p{margin:0 0 14px;background:#fff;border:1.5px solid var(--ink);border-radius:16px 16px 16px 4px;padding:10px 14px;font-weight:700;font-size:15px;box-shadow:0 10px 24px -18px rgba(22,21,43,.6)}
+#talk.pop p{animation:pop .3s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.9);opacity:0}}
+body:not([data-mode=lab]) #talk{opacity:0}
+
+/* 本番HUD */
+#hud{position:absolute;top:10px;right:12px;display:none;gap:8px;align-items:center}
+body[data-mode=play] #hud{display:flex}
+.chip{background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px}
+.chip b{font:700 18px Outfit,sans-serif;margin-left:4px}
+#banner{position:absolute;left:50%;top:15%;transform:translate(-50%,-50%);background:var(--ink);color:#fff;border-radius:16px;padding:12px 22px;font-weight:900;font-size:clamp(15px,2.4vw,22px);text-align:center;opacity:0;pointer-events:none;transition:opacity .3s;max-width:calc(100% - 24px)}
+#banner.show{opacity:1}
+#banner.vortex{background:var(--vortex)}
+
+/* オーバーレイ */
+.ov{position:absolute;inset:0;display:none;place-items:center;padding:20px;background:rgba(251,250,246,.86);backdrop-filter:blur(3px);overflow:auto}
+.card{background:#fff;border:1px solid var(--line);border-radius:22px;padding:24px;max-width:680px;width:100%;box-shadow:0 30px 60px -40px rgba(22,21,43,.5)}
+body[data-mode=title] #title,body[data-mode=result] #result,body[data-mode=calib] #calib{display:grid}
+#title{place-items:start center}
+.ttl{display:flex;gap:18px;align-items:center}
+.ttl img{width:120px;height:120px;object-fit:cover;object-position:50% 6%;border-radius:50%;background:#efeefa;flex:none}
+.ttl h1{margin:0;font-size:clamp(22px,4vw,32px);font-weight:900;letter-spacing:.05em;line-height:1.2}
+.ttl p{margin:6px 0 0;color:var(--sub);font-size:14px}
+.sthead{display:flex;align-items:baseline;gap:10px;margin:20px 0 8px}
+.sthead b{font-size:19px;font-weight:900}
+.sthead small{color:var(--sub);font-size:13px}
+.missions{display:grid;gap:8px}
+.mbtn{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:16px;padding:11px 16px}
+.mbtn:hover{border-color:var(--ink)}
+.mbtn .no{font:700 13px Outfit,"Zen Maru Gothic",sans-serif;background:var(--ink);color:#fff;border-radius:8px;padding:4px 8px}
+.mbtn.particle .no{background:var(--ice)}
+.mbtn b{display:block;font-size:17px}
+.mbtn small{color:var(--sub);font-size:13px}
+.stars{font-size:18px;letter-spacing:2px;color:var(--gold);white-space:nowrap}
+.stars i{font-style:normal;color:var(--line)}
+.foot{margin-top:16px;font-size:13px;color:var(--sub)}
+.res h2{margin:0;font-size:26px;font-weight:900}
+.res .big{font-size:40px;letter-spacing:4px;color:var(--gold);margin:4px 0 10px}
+.res .big i{font-style:normal;color:var(--line)}
+.grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px}
+.grid4 div{background:var(--soft);border-radius:12px;padding:8px 10px}
+.grid4 small{display:block;font-size:12px;color:var(--sub)}
+.grid4 b{font:700 22px Outfit,sans-serif}
+.book{margin-top:14px;border:1.5px solid var(--ink);border-radius:16px;padding:12px 16px;background:#fffdf5}
+.book h3{margin:0 0 6px;font-size:15px}
+.book ul{margin:0;padding-left:0;list-style:none;font-size:14px}
+.book li{padding:2px 0}
+.book .concl{margin-top:8px;font-weight:900}
+.book .fn{margin-top:6px;font-size:12px;color:var(--sub)}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.btn{border:0;border-radius:14px;padding:12px 18px;font-weight:900;font-size:16px;background:var(--soft)}
+.btn.main{background:var(--gold);box-shadow:0 5px 0 #b67b0c}
+.calib-c{text-align:center}
+.calib-c .pulse{width:120px;height:120px;border-radius:50%;margin:18px auto;border:4px solid var(--ink);display:grid;place-items:center;font:700 28px Outfit,"Zen Maru Gothic",sans-serif;transition:transform .08s,background .08s}
+.calib-c .pulse.on{transform:scale(1.12);background:var(--gold2)}
+body[data-mode=ready] #ready{display:grid}
+body.hw[data-mode=play] #banner{top:30%;font-size:clamp(14px,2vw,19px);padding:10px 18px}
+body[data-mode=play] .stage{touch-action:none}
+.ntype{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:10px 14px;border-radius:14px;background:var(--soft);margin-top:8px}
+.ntype i{width:64px;height:18px;border-radius:9px;display:block;border:2.5px solid}
+.ntype b{font-size:16px}
+.ntype small{display:block;color:var(--sub);font-size:13px}
+.ntype .op{font-weight:900;font-size:17px;white-space:nowrap}
+@media (max-width:820px){
+  main{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto}
+  body[data-mode=lab] main{grid-template-rows:minmax(240px,1fr) minmax(0,46%)}
+  #lab{border-left:0;border-top:1px solid var(--line)}
+  #talk img{width:64px;height:64px}
+  #talk p{font-size:14px}
+  .logo span{display:none}
+}
+</style>
+</head>
+<body data-mode="title">
+<div class="app">
+  <header>
+    <div class="logo">
+      <svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 20m0-2a2 2 0 1 1-2 2 5 5 0 0 1 5-5 8 8 0 0 1 8 8 11 11 0 0 1-11 11A14 14 0 0 1 6 20 17 17 0 0 1 23 3" fill="none" stroke="#16152b" stroke-width="3.2" stroke-linecap="round"/></svg>
+      <div><b>黒渦騎士団</b><span id="sub">リズム調査 ― プロトタイプ</span></div>
+    </div>
+    <div class="sp"></div>
+    <button class="hbtn" id="toTitle" hidden>任務えらび</button>
+    <button class="hbtn" id="quit" hidden>やめる</button>
+    <button class="hbtn" id="toCalib">ずれ調整</button>
+  </header>
+  <main>
+    <div class="stage" id="stage">
+      <canvas id="cv"></canvas>
+      <div id="hud"><span class="chip">コンボ<b id="combo">0</b></span><span class="chip">スコア<b id="score">0</b></span></div>
+      <div id="banner"></div>
+      <div id="talk"><img src="assets/knight-partner.png" alt="相棒"><p id="talkText"></p></div>
+
+      <div class="ov" id="title"><div class="card">
+        <div class="ttl">
+          <img src="assets/knight-partner.png" alt="相棒の見習い騎士">
+          <div>
+            <h1>黒渦騎士団 リズム調査</h1>
+            <p>黒渦が、自然のリズムをくるわせた！<br>実験で法則を見つけて、正しいリズムを取りもどそう。</p>
+          </div>
+        </div>
+        <a href="index.html" style="display:block;margin-top:16px;padding:14px 18px;border-radius:16px;background:#16152b;color:#ffd56a;font-weight:900;font-size:18px;text-decoration:none;text-align:center">🎤 リズムバトル ― 理科のラップで 黒渦に勝て！ ▶</a>
+        <div id="missions"></div>
+        <div class="foot">任務をえらぶと すぐ はじまるよ。結果画面から「実験室」で じっくり調べることもできる。<br>音が出せないときも、動きと光を見れば遊べるよ。</div>
+      </div></div>
+
+      <div class="ov" id="result"><div class="card res" id="resCard"></div></div>
+      <div class="ov" id="ready"><div class="card" id="readyCard"></div></div>
+
+      <div class="ov" id="calib"><div class="card calib-c">
+        <h2 style="margin:0">ずれ調整</h2>
+        <p>「カッ」という音に合わせて、8回タップしてね。<br>最初の4回は「よーい」の合図だよ。</p>
+        <div class="pulse" id="calPulse">–</div>
+        <p id="calRes" style="font-weight:700"></p>
+        <div class="row" style="justify-content:center"><button class="btn main" id="calStart">はじめる</button><button class="btn" id="calBack">もどる</button></div>
+      </div></div>
+    </div>
+    <aside id="lab"></aside>
+  </main>
+</div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const clamp01=v=>Math.max(0,Math.min(1,v));
+const store={get(k,d){try{const v=localStorage.getItem('kkd_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('kkd_'+k,JSON.stringify(v))}catch(e){}}};
+let calib=store.get('calib',0);
+let best=store.get('best',{});
+for(const k of ['1','2','3'])if(best[k]!=null&&best['p'+k]==null){best['p'+k]=best[k];delete best[k]}
+
+/* ======================= 音 ======================= */
+let ac=null,noiseBuf=null;
+function ensureAudio(){
+  if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();
+    noiseBuf=ac.createBuffer(1,ac.sampleRate*0.2,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
+  if(ac.state==='suspended')ac.resume();
+}
+const outLat=()=>ac?(ac.outputLatency||0)+(ac.baseLatency||0):0;
+function env(gn,t,a,peak,d){gn.gain.setValueAtTime(0.0001,t);gn.gain.exponentialRampToValueAtTime(peak,t+a);gn.gain.exponentialRampToValueAtTime(0.0001,t+a+d)}
+function tone(dest,t,f,type,peak,dur,a=0.005){const o=ac.createOscillator(),gn=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.connect(gn).connect(dest);env(gn,t,a,peak,dur);o.start(t);o.stop(t+a+dur+0.05);return o}
+function kick(dest,t,v=0.7){const o=ac.createOscillator(),gn=ac.createGain();o.frequency.setValueAtTime(150,t);o.frequency.exponentialRampToValueAtTime(45,t+0.13);o.connect(gn).connect(dest);env(gn,t,0.003,v,0.22);o.start(t);o.stop(t+0.3)}
+function hat(dest,t,v=0.07){const s=ac.createBufferSource();s.buffer=noiseBuf;const f=ac.createBiquadFilter();f.type='highpass';f.frequency.value=7000;const gn=ac.createGain();s.connect(f).connect(gn).connect(dest);env(gn,t,0.002,v,0.05);s.start(t);s.stop(t+0.1)}
+function bell(dest,t,f,v=0.2){tone(dest,t,f,'sine',v,1.1,0.003);tone(dest,t,f*2.76,'sine',v*0.25,0.35,0.002);tone(dest,t,f*5.4,'sine',v*0.08,0.15,0.001)}
+function wood(dest,t,v=0.3){tone(dest,t,1700,'square',v*0.25,0.035,0.001);tone(dest,t,850,'sine',v,0.06,0.001)}
+function bass(dest,t,f,dur){tone(dest,t,f,'triangle',0.28,dur,0.01)}
+function fakeSnd(dest,t){const o=tone(dest,t,700,'triangle',0.12,0.18,0.004);o.frequency.exponentialRampToValueAtTime(520,t+0.18)}
+function newBus(v=0.9){const b=ac.createGain();b.gain.value=v;b.connect(ac.destination);return b}
+
+/* ======================= 画面と相棒 ======================= */
+let mode='title',S=null,cur=null;
+function setMode(m){mode=m;document.body.dataset.mode=m;
+  $('#quit').hidden=m!=='play';$('#toTitle').hidden=m!=='lab';$('#toCalib').hidden=m==='play'||m==='calib';
+  $('#sub').textContent=S&&m!=='title'?S.name+' ― プロトタイプ':'リズム調査 ― プロトタイプ'}
+function say(t){$('#talkText').textContent=t;const el=$('#talk');el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop')}
+function banner(text,vortex){const b=$('#banner');b.textContent=text;b.className='show'+(vortex?' vortex':'');clearTimeout(banner.tm);banner.tm=setTimeout(()=>b.className=vortex?'vortex':'',2000)}
+
+/* ======================= 描画の土台 ======================= */
+const cv=$('#cv'),g=cv.getContext('2d');let W=0,H=0,DPR=1;
+function resize(){const r=cv.getBoundingClientRect();DPR=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR)}
+new ResizeObserver(resize).observe(cv);
+function drawBackdrop(){
+  g.fillStyle='#fbfaf6';g.fillRect(0,0,W,H);
+  g.strokeStyle='rgba(22,21,43,.05)';g.lineWidth=1;
+  for(let y=0;y<H;y+=36){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke();for(let x=(y/36%2)*40;x<W;x+=80){g.beginPath();g.moveTo(x,y);g.lineTo(x,y+36);g.stroke()}}
+}
+function drawVortex(x,y,R,alpha,rot){
+  if(alpha<=0.01)return;g.save();g.translate(x,y);g.rotate(rot);g.globalAlpha=alpha;
+  for(let i=0;i<5;i++){g.strokeStyle=i%2?'#16152b':'#6a3fd0';g.lineWidth=R*0.06*(1-i*0.12);g.beginPath();
+    for(let a=0;a<Math.PI*3;a+=0.12){const r=R*(1-a/(Math.PI*3))*(1-i*0.08);const px=Math.cos(a+i*1.25)*r,py=Math.sin(a+i*1.25)*r;a?g.lineTo(px,py):g.moveTo(px,py)}g.stroke()}
+  g.restore();
+}
+function text(t,x,y,font,color,align='center'){g.fillStyle=color;g.font=font;g.textAlign=align;g.textBaseline='middle';g.fillText(t,x,y)}
+
+/* ================================================================
+   ステージ1：振り子の塔（5年 振り子の運動）
+   ================================================================ */
+const GRAV=Math.PI*Math.PI;
+const period=L=>2*Math.PI*Math.sqrt(L/GRAV);
+const bpmOf=L=>120/period(L);
+const LENGTHS=[0.25,0.36,0.49,0.64,0.81,1.00],WEIGHTS=[10,20,50],AMPS=[10,20,30];
+const cm=L=>Math.round(L*100)+'cm';
+const fmt=b=>Math.abs(b-Math.round(b))<0.05?String(Math.round(b)):b.toFixed(1);
+const BOBR={10:12,20:16,50:22};
+const PSEC={A:4,B:20,C:36,D:52,END:68};
+const PENT=[523.25,587.33,659.25,783.99,880,1046.5,1174.66,1318.51];
+const MEL=[0,2,4,2,3,4,2,1,4,5,7,5,4,3,2,4];
+
+const Pend={
+  id:'p',name:'振り子の塔',unit:'5年 振り子の運動',
+  missions:[
+    {id:1,name:'鐘を 100 にもどせ',target:100,startL:0.49,fakes:[1,5,9,13],
+     intro:'塔の鐘のテンポを 100 にしたいんだ。振り子の「長さ・重さ・ふれはば」、どれを変えるとテンポが変わるかな？ 1つずつためしてみよう！'},
+    {id:2,name:'ゆっくりの鐘 75',target:75,startL:0.36,fakes:[1,3,6,9,11,14],
+     intro:'こんどは ゆっくりの 75 だ。前の任務で分かったことを思い出して！'},
+    {id:3,name:'はやがねの 120',target:120,startL:0.49,fakes:[0,2,4,5,7,9,10,12,14],
+     intro:'最後は はやい 120！ 黒渦のニセノーツも多いぞ。'}],
+  desc:m=>`目標テンポ ${m.target}・ニセノーツ ${m.fakes.length}こ`,
+  s:{L:.49,W:10,A:20,t0:0,nextK:0,refOn:false,refT0:0,refK:0,measured:false,baseline:null,rows:[],flags:{len:false,weight:false,amp:false},bus:null,matched:false,tries:0},
+
+  enterLab(m){
+    Object.assign(this.s,{L:m.startL,W:10,A:20,rows:[],flags:{len:false,weight:false,amp:false},baseline:null,matched:false,refOn:false,tries:0});
+    this.panel(m);this.resumeLab();say(m.intro);
+  },
+  panel(m){
+    $('#lab').innerHTML=`
+      <div class="target"><div><small>任務</small><span>${m.name}</span></div><div style="text-align:right"><small>目標テンポ</small><b>${m.target}</b></div></div>
+      <div class="ctrl"><label>糸の長さ</label><div class="seg" id="segL"></div></div>
+      <div class="ctrl"><label>おもりの重さ</label><div class="seg" id="segW"></div></div>
+      <div class="ctrl"><label>ふれはば</label><div class="seg" id="segA"></div></div>
+      <div class="meter">
+        <div><small>1往復の時間</small><b id="per">–</b></div>
+        <div><small>鐘のテンポ（1分に鳴る回数）</small><b id="bpm">–</b></div>
+        <div class="hint" id="hint"></div>
+      </div>
+      <button id="ref" aria-pressed="${this.s.refOn}">🔔 お手本の鐘を聞く（目標テンポ）</button>
+      <div class="note"><h3>📓 調査帳</h3><div id="rows"></div><div class="checks" id="checks"></div></div>
+      <button id="go" disabled>本番へ ▶</button>`;
+    $('#ref').onclick=()=>{const s=this.s;s.refOn=!s.refOn;$('#ref').setAttribute('aria-pressed',s.refOn);if(s.refOn){s.refT0=ac.currentTime+0.1;s.refK=0}};
+    $('#go').onclick=()=>{if(this.s.matched)startPlay()};
+    this.segs();this.rows();
+  },
+  segs(){
+    const s=this.s;
+    const mk=(id,vals,key,label)=>{$(id).innerHTML=vals.map(v=>`<button data-v="${v}" aria-pressed="${s[key]===v}">${label(v)}</button>`).join('');
+      $(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;const v=+b.dataset.v;if(s[key]===v)return;s[key]=v;this.segs();this.resetSwing()}};
+    mk('#segL',LENGTHS,'L',cm);mk('#segW',WEIGHTS,'W',v=>v+'g');mk('#segA',AMPS,'A',v=>v+'°');
+  },
+  resumeLab(){this.leaveLab();this.s.bus=newBus(0.7);this.resetSwing()},
+  backToLab(){this.panel(cur);this.resumeLab();say('設定はそのままだよ。もう一度本番にいく？')},
+  leaveLab(){if(this.s.bus){this.s.bus.disconnect();this.s.bus=null}},
+  resetSwing(){
+    const s=this.s;if(!s.bus)return;
+    s.bus.disconnect();s.bus=newBus(0.7);
+    s.t0=ac.currentTime+0.1;s.nextK=0;s.measured=false;
+    if(s.refOn){const b=60/cur.target;s.refK=Math.ceil((ac.currentTime+0.05-s.refT0)/b)}
+    $('#go').disabled=true;this.meter();
+  },
+  labFrame(){
+    const s=this.s;if(!s.bus)return;
+    const T=period(s.L),now=ac.currentTime,hz=now+0.15;
+    for(;;){const tc=s.t0+T/4+s.nextK*T/2;if(tc>hz)break;if(tc>=now-0.01)bell(s.bus,tc,784,0.16);s.nextK++}
+    if(s.refOn){const b=60/cur.target;for(;;){const tr=s.refT0+s.refK*b;if(tr>hz)break;if(tr>=now-0.01)wood(s.bus,tr,0.22);s.refK++}}
+    if(!s.measured&&now>s.t0+T)this.measured();
+    const tt=now-outLat()-s.t0,A=s.A*Math.PI/180;
+    const th=tt<0?A:A*Math.cos(2*Math.PI*tt/T);
+    const u=(tt-T/4)/(T/2),d=Math.abs(u-Math.round(u))*(T/2);
+    this.drawPendulum(th,tt>T/8?Math.max(0,1-d/0.14):0,false);
+    if(!s.measured)text('⏱ 1往復の時間をはかっています…',W/2,H-24-(W<820?0:96),'700 14px "Zen Maru Gothic",sans-serif','#6f6d88');
+  },
+  measured(){
+    const s=this.s;s.measured=true;s.tries++;
+    const T=period(s.L),bpm=bpmOf(s.L),row={L:s.L,W:s.W,A:s.A,T,bpm};
+    const prev=s.baseline;s.baseline=row;
+    if(!s.rows.some(r=>r.L===row.L&&r.W===row.W&&r.A===row.A))s.rows.push(row);
+    let msg='';
+    if(prev){
+      const ch=['L','W','A'].filter(k=>prev[k]!==row[k]);
+      if(ch.length>1)msg='2つ以上いっしょに変えると、どれが効いたのか分からないよ。1つずつ変えてくらべよう！';
+      else if(ch[0]==='W'){s.flags.weight=true;msg=`おもりを ${prev.W}g→${row.W}g にしても…テンポは ${fmt(bpm)} のまま！`}
+      else if(ch[0]==='A'){s.flags.amp=true;msg=`ふれはばを ${prev.A}°→${row.A}° にしても、テンポは ${fmt(bpm)} で変わらない…？`}
+      else if(ch[0]==='L'){s.flags.len=true;msg=`糸を ${cm(prev.L)}→${cm(row.L)} にしたら、テンポが ${fmt(prev.bpm)}→${fmt(bpm)} に変わった！ ${row.L<prev.L?'短いと はやくなる':'長いと ゆっくりになる'}みたい。`}
+    }
+    s.matched=Math.abs(bpm-cur.target)<0.6;
+    if(s.matched){msg+=(msg?' ':'')+`ぴったり ${cur.target}！`+((s.flags.weight&&s.flags.amp)?' 本番にいこう！':' 本番にいけるよ。重さやふれはばも1つずつ試すと、調査帳がうまるよ。')}
+    else if(!s.flags.len&&s.tries>=4&&!msg.includes('糸'))msg+=(msg?' ':'')+'うーん、まだテンポが動かないね。糸の長さはためした？';
+    if(msg)say(msg);
+    $('#go').disabled=!s.matched;this.rows();this.meter();
+  },
+  meter(){
+    const s=this.s,h=$('#hint');if(!h)return;
+    if(!s.measured){$('#per').textContent='…';$('#bpm').textContent='…';h.className='hint';h.textContent='はなしたよ。1往復するまで はかり中…';return}
+    const T=period(s.L),b=bpmOf(s.L);
+    $('#per').textContent=T.toFixed(2)+' 秒';$('#bpm').textContent=fmt(b);
+    if(s.matched){h.className='hint ok';h.textContent='✔ 目標のテンポとぴったり！'}
+    else{h.className='hint';h.textContent=b<cur.target?`目標より ゆっくり（あと ${fmt(cur.target-b)}）`:`目標より はやい（${fmt(b-cur.target)} オーバー）`}
+  },
+  rows(){
+    const s=this.s;
+    $('#rows').innerHTML=s.rows.length?`<table><tr><th>長さ</th><th>重さ</th><th>ふれはば</th><th>1往復</th><th>テンポ</th></tr>${s.rows.map(r=>`<tr class="${Math.abs(r.bpm-cur.target)<0.6?'hit':''}"><td>${cm(r.L)}</td><td>${r.W}g</td><td>${r.A}°</td><td>${r.T.toFixed(2)}秒</td><td>${fmt(r.bpm)}</td></tr>`).join('')}</table>`:'<div class="empty">振り子が1往復すると、ここに記録されるよ。</div>';
+    $('#checks').innerHTML=this.items().map(([on,t])=>`<span class="${on?'on':''}">${on?'✔':'□'} ${t}</span>`).join('');
+  },
+  items(){const f=this.s.flags;return[[f.len,'長さだけを変えてみた'],[f.weight,'重さだけを変えてみた'],[f.amp,'ふれはばだけを変えてみた']]},
+  geom(){const play=mode==='play';const py=Math.max(34,H*0.07);const reserve=play?150:(W<600?60:110);return{cx:W/2,py,scale:Math.max(60,H-py-reserve)}},
+  drawPendulum(theta,glow,deco){
+    const s=this.s,L=deco?0.49:s.L,wt=deco?20:s.W,ampDeg=deco?20:s.A;
+    const{cx,py,scale}=this.geom(),len=L*scale,A=ampDeg*Math.PI/180,r=BOBR[wt];
+    const bx=cx+len*Math.sin(theta),by=py+len*Math.cos(theta),botY=py+len;
+    g.fillStyle='#16152b';g.fillRect(cx-90,py-14,180,10);g.beginPath();g.arc(cx,py,6,0,7);g.fill();
+    g.setLineDash([4,6]);g.strokeStyle='#cfcbe2';g.lineWidth=1.5;
+    g.beginPath();g.arc(cx,py,len,Math.PI/2-A,Math.PI/2+A);g.stroke();
+    g.beginPath();g.moveTo(cx,py+10);g.lineTo(cx,botY+r+40);g.stroke();g.setLineDash([]);
+    if(glow>0){const gr=g.createRadialGradient(cx,botY,0,cx,botY,r*4.5);gr.addColorStop(0,`rgba(255,213,106,${0.85*glow})`);gr.addColorStop(1,'rgba(255,213,106,0)');g.fillStyle=gr;g.beginPath();g.arc(cx,botY,r*4.5,0,7);g.fill()}
+    const bellY=botY+r+18;g.save();g.translate(cx,bellY);g.rotate(glow*0.25*Math.sin(performance.now()/40));
+    g.fillStyle=glow>0.2?'#ffd56a':'#e5a019';g.strokeStyle='#16152b';g.lineWidth=2;
+    g.beginPath();g.moveTo(-13,10);g.quadraticCurveTo(-12,-12,0,-13);g.quadraticCurveTo(12,-12,13,10);g.closePath();g.fill();g.stroke();
+    g.beginPath();g.arc(0,12,3,0,7);g.fillStyle='#16152b';g.fill();g.restore();
+    g.strokeStyle='#16152b';g.lineWidth=1.6;g.beginPath();g.moveTo(cx,py);g.lineTo(bx,by);g.stroke();
+    const bg=g.createRadialGradient(bx-r*0.35,by-r*0.35,r*0.1,bx,by,r);bg.addColorStop(0,'#6f6cc6');bg.addColorStop(1,'#1d1b4f');
+    g.fillStyle=bg;g.beginPath();g.arc(bx,by,r,0,7);g.fill();g.strokeStyle='#e5a019';g.lineWidth=2;g.stroke();
+    text(wt+'g',bx,by+1,'700 '+Math.max(9,r*0.62)+'px Outfit,sans-serif','#fff');
+    text(cm(L),cx+12,py+len*0.45,'600 13px Outfit,sans-serif','#6f6d88','left');
+    return{x:cx,y:botY,r};
+  },
+  buildPlay(m){
+    const beat=60/m.target,n=[];
+    for(let i=0;i<16;i++)n.push({b:PSEC.A+i});
+    [[1,1,1,0],[1,0,1,1],[1,1,0,1],[1,0,1,0]].forEach((p,i)=>p.forEach((v,j)=>{if(v)n.push({b:PSEC.B+i*4+j})}));
+    for(let i=0;i<16;i++)n.push({b:PSEC.C+i});
+    m.fakes.forEach(p=>n.push({b:PSEC.C+p+0.5,fake:true}));
+    for(let i=0;i<16;i++)if(!(m.id===3&&(i===7||i===11)))n.push({b:PSEC.D+i});
+    n.sort((a,b)=>a.b-b.b);
+    let k=0;const notes=n.map(x=>({t:x.b*beat,fake:!!x.fake,pitch:x.fake?0:PENT[MEL[k++%MEL.length]]}));
+    this.beat=beat;
+    return{beats:Array.from({length:PSEC.END},(_,i)=>i*beat),countIn:4,notes,end:PSEC.END*beat,
+      vortex:[[PSEC.C*beat,PSEC.D*beat]],
+      banners:[{t:-1.5*beat,text:'振り子が まん中を通るとき タップ！'},
+        {t:(PSEC.B-0.5)*beat,text:'ふれはばが 20°→30° に！ …でも テンポは同じ！'},
+        {t:(PSEC.C-1)*beat,text:'黒渦が おもりを 50g に重くした！ まん中以外で鳴る 紫ノーツは たたかない！',v:1},
+        {t:(PSEC.D-0.5)*beat,text:'ふれはばが 10° に！ それでも テンポは変わらない。ラストだ！'}]};
+  },
+  // 実験なしで遊ぶとき：その任務のテンポになる長さを使う
+  prepare(m){Object.assign(this.s,{L:LENGTHS.find(L=>Math.abs(bpmOf(L)-m.target)<0.6),W:20,A:20})},
+  ready(){
+    const s=this.s,T=period(s.L);
+    $('#readyCard').innerHTML=`
+      <h2 style="margin:0">振り子の塔 ― 任務${cur.id}「${cur.name}」</h2>
+      <p style="color:var(--sub);margin:4px 0 6px">鐘は、振り子が まん中を通るときだけ 鳴る。</p>
+      <div class="ntype"><i style="background:#e5a019;border-color:#16152b"></i><span><b>この塔の振り子</b><small>糸の長さ ${cm(s.L)} → 1往復 ${T.toFixed(2)}秒</small></span><span class="op">テンポ ${cur.target}</span></div>
+      <div class="ntype"><i style="background:#fff;border-color:#16152b"></i><span><b>まん中を通るとき</b><small>金のリングが ちぢんだら</small></span><span class="op">タップ</span></div>
+      <div class="ntype"><i style="background:#6a3fd0;border-color:#d9c8ff"></i><span><b>紫のニセノーツ</b><small>まん中じゃないときに 黒渦が鳴らす</small></span><span class="op">たたかない</span></div>
+      <p class="foot">🔍 曲のとちゅうで、ふれはば や おもりの重さが 変わるよ。テンポはどうなるかな？<br>${Pend.missions.map(m=>{const L=LENGTHS.find(x=>Math.abs(bpmOf(x)-m.target)<0.6);return`${m.id===cur.id?'<b>':''}任務${m.id}：${cm(L)} → テンポ${m.target}${m.id===cur.id?'</b>':''}`}).join('　')}</p>
+      <div class="row"><button class="btn main" id="readyGo">スタート！</button><button class="btn" id="readyBack">任務えらび</button></div>`;
+    $('#readyGo').onclick=()=>{this.readySeen=true;startPlay()};
+    $('#readyBack').onclick=toTitle;
+  },
+  drawPlay(st,glow){
+    const bp=st/this.beat,s=this.s,sec=bp<PSEC.B?0:bp<PSEC.C?1:bp<PSEC.D?2:3;
+    s.A=[20,30,30,10][sec];s.W=[20,20,50,50][sec];   // 拍の頭（まん中）で切りかえるので動きはつながる
+    const A=s.A*Math.PI/180;return this.drawPendulum(bp<-0.5?-A:A*Math.sin(Math.PI*bp),glow,false)},
+  decoFrame(){const t=performance.now()/1000;this.drawPendulum(0.35*Math.cos(2*Math.PI*t/period(0.49)),0,true)},
+  notebook(){const L=LENGTHS.find(x=>Math.abs(bpmOf(x)-cur.target)<0.6);return{
+    items:[[true,`糸の長さ ${cm(L)} の振り子は、1往復 ${period(L).toFixed(2)}秒（テンポ ${cur.target}）`],[true,'ふれはばを 20°→30°→10° に変えても、テンポは同じだった'],[true,'おもりを 20g→50g に重くしても、テンポは同じだった']],
+    concl:'⇒ 振り子が1往復する時間は、重さやふれはばでは変わらない。糸の長さで決まる！（長いほどゆっくり）',
+    fn:'任務1〜3は 糸の長さがちがうよ。テンポをくらべてみよう。実験室では 自分で長さを変えて調べられるよ。'}}
+};
+
+/* ================================================================
+   ステージ2：粒の舞踏会（4年 水のすがたと温度）
+   エンタルピー H で状態を持つ：H が増えると 氷→(0℃でとける)→水→(100℃でふっとう)→水蒸気
+   ================================================================ */
+const MELT=24,BOIL=40,POW=8;
+const HA=15,HB=HA+MELT,HC=HB+100,HD=HC+BOIL,HMIN=5,HMAX=HD+10;   // -20℃ 〜 120℃
+function hState(h){
+  if(h<HA)return{T:h*2-30,fi:1,fv:0,ph:'ice'};
+  if(h<HB)return{T:0,fi:1-(h-HA)/MELT,fv:0,ph:'melt'};
+  if(h<HC)return{T:h-HB,fi:0,fv:0,ph:'water'};
+  if(h<HD)return{T:100,fi:0,fv:(h-HC)/BOIL,ph:'boil'};
+  return{T:100+(h-HD)*2,fi:0,fv:1,ph:'vapor'};
+}
+const tBpm=T=>80+0.4*T;            // 温度 → 粒のテンポ
+function phLabel(ph,dir){return{ice:'氷（固体）',melt:dir<0?'こおっている（0℃）':'とけている（0℃）',water:'水（液体）',boil:dir<0?'水蒸気→水（100℃）':'ふっとう中（100℃）',vapor:'水蒸気（気体）'}[ph]}
+const NP=36;
+function makeParts(){const a=[];for(let i=0;i<NP;i++){const c=i%6,r=Math.floor(i/6),hx=0.17+c*0.132,hy=0.93-r*0.085;a.push({hx,hy,x:hx,y:hy,a:Math.random()*6.28,ph:Math.random()*6.28,kind:'wat'})}return a}
+function stepParts(ps,dt,st,time){
+  const nI=Math.round(st.fi*NP),nV=Math.round(st.fv*NP),T=st.T;
+  ps.forEach((p,i)=>{
+    const kind=i<nI?'ice':i>=NP-nV?'vap':'wat';p.kind=kind;
+    if(kind==='ice'){const amp=0.004+(T+30)*0.0004,tx=p.hx+Math.sin(time*20+p.ph)*amp,ty=p.hy+Math.cos(time*23+p.ph)*amp,k=Math.min(1,dt*8);p.x+=(tx-p.x)*k;p.y+=(ty-p.y)*k;return}
+    const spd=kind==='wat'?0.08+Math.max(0,T)*0.004:0.7+Math.max(0,T-100)*0.02;
+    p.a+=(Math.random()-0.5)*dt*(kind==='wat'?6:2);
+    let vx=Math.cos(p.a)*spd,vy=Math.sin(p.a)*spd;
+    p.x+=vx*dt;p.y+=vy*dt;
+    const top=kind==='wat'?0.55:0.08;
+    if(p.x<0.08){p.x=0.08;p.a=Math.PI-p.a}if(p.x>0.92){p.x=0.92;p.a=Math.PI-p.a}
+    if(p.y>0.94){p.y=0.94;p.a=-p.a}
+    if(p.y<top){if(kind==='wat')p.y+=dt*0.7;else{p.y=top;p.a=-p.a}}
+  });
+}
+
+const Part={
+  id:'b',name:'粒の舞踏会',unit:'4年 水のすがたと温度',
+  missions:[
+    {id:1,name:'ふっとうの舞踏会',dir:1,fakeCap:4,
+     intro:'この フラスコの中で、水の粒が おどっているんだ。温度が変わると 粒のテンポも変わる。ランプで熱したり、氷で冷やしたりして、0℃と100℃で何が起こるか調べよう！'},
+    {id:2,name:'こおりの舞踏会',dir:-1,fakeCap:6,
+     intro:'こんどは 水蒸気から冷やしていく 舞踏会だ。0℃と100℃のひみつ、もう一度たしかめておこう！'}],
+  desc:m=>m.dir>0?'氷 → 水 → 水蒸気（熱していく）':'水蒸気 → 水 → 氷（冷やしていく）',
+  s:null,
+  fresh(){return{h:HB+20,heat:0,parts:makeParts(),samples:[],simT:0,last:0,flags:{rise:false,b100:false,f0:false,vol:false},
+    pl0:0,pl100:0,said:{},riseRef:null,nextTick:0,bus:null,unlocked:false,prevPh:'water',pulse:[],idle:0,uiT:0}},
+  enterLab(m){this.s=this.fresh();this.panel(m);this.resumeLab();say(m.intro)},
+  panel(m){
+    $('#lab').innerHTML=`
+      <div class="target"><div><small>任務</small><span>${m.name}</span></div><div class="goal">調べること<br>0℃と100℃の ひみつ</div></div>
+      <div class="ctrl"><label>フラスコを…</label><div class="seg heat" id="segH">
+        <button data-v="1">🔥 ランプで熱する</button><button data-v="0">✋ 止める</button><button data-v="-1">🧊 氷と食塩で冷やす</button></div></div>
+      <div class="meter">
+        <div><small>温度</small><b id="tmp">–</b></div>
+        <div><small>粒のテンポ</small><b id="pbpm">–</b></div>
+        <div class="wide"><small>水のすがた</small><b id="phs">–</b></div>
+      </div>
+      <div class="note"><h3>📓 調査帳</h3><div class="checks" id="checks"></div></div>
+      <button id="go" disabled>本番へ ▶</button>`;
+    $('#segH').onclick=e=>{const b=e.target.closest('button');if(!b)return;this.setHeat(+b.dataset.v)};
+    $('#go').onclick=()=>{if(this.s.unlocked)startPlay()};
+    this.setHeat(this.s.heat,true);this.checks();
+    $('#go').disabled=!this.s.unlocked;
+  },
+  setHeat(v,silent){
+    const s=this.s;s.heat=v;s.riseRef=null;
+    [...$('#segH').children].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===v));
+    if(silent)return;
+    if(v>0&&!s.said.heat){s.said.heat=1;say('ランプで熱するよ。温度計と、粒のうごき・テンポに注目！')}
+    if(v<0&&!s.said.cool){s.said.cool=1;say('氷と食塩で冷やすよ。0℃より ずっと冷たくなるんだ。')}
+  },
+  resumeLab(){this.leaveLab();this.s.bus=newBus(0.6);this.s.last=performance.now();this.s.nextTick=ac.currentTime+0.1},
+  backToLab(){this.panel(cur);this.resumeLab();say('調査帳はそのままだよ。もう一度 本番にいく？')},
+  leaveLab(){if(this.s&&this.s.bus){this.s.bus.disconnect();this.s.bus=null}},
+  labFrame(){
+    const s=this.s;if(!s.bus)return;
+    const now=performance.now(),dt=Math.min(0.05,(now-s.last)/1000);s.last=now;s.simT+=dt;
+    s.h=Math.max(HMIN,Math.min(HMAX,s.h+s.heat*POW*dt));
+    const st=hState(s.h);
+    this.discover(st,dt);
+    // 粒のテンポの音
+    const at=ac.currentTime;if(s.nextTick<at-0.05)s.nextTick=at+0.02;
+    while(s.nextTick<at+0.12){this.tick(s.bus,s.nextTick,st);s.pulse.push(s.nextTick);s.nextTick+=60/tBpm(st.T)}
+    s.pulse=s.pulse.filter(t=>t>at-1);
+    const heard=at-outLat();let glow=0;for(const t of s.pulse){const d=heard-t;if(d>=0&&d<0.25)glow=Math.max(glow,1-d/0.25)}
+    if(s.simT-(s.samples.length?s.samples[s.samples.length-1].t:-1)>=0.1){s.samples.push({t:s.simT,T:st.T});if(s.samples.length>400)s.samples.shift()}
+    stepParts(s.parts,dt,st,s.simT);
+    const L=this.layout(false);
+    this.drawFlask(L,st,s.heat,glow,s.simT);
+    this.drawThermo(L,st.T);
+    this.drawGraph(L.graph);
+    if((s.uiT+=dt)>0.1){s.uiT=0;$('#tmp').textContent=Math.round(st.T)+'℃';$('#pbpm').textContent=Math.round(tBpm(st.T));$('#phs').textContent=phLabel(st.ph,s.heat)}
+  },
+  tick(bus,t,st){
+    if(st.ph==='ice')tone(bus,t,1568,'sine',0.12,0.08,0.002);
+    else if(st.ph==='vapor')hat(bus,t,0.12);
+    else if(st.ph==='melt'){tone(bus,t,1568,'sine',0.08*st.fi+0.02,0.08,0.002);tone(bus,t,660,'triangle',0.14*(1-st.fi)+0.02,0.1,0.003)}
+    else if(st.ph==='boil'){tone(bus,t,660,'triangle',0.14*(1-st.fv)+0.02,0.1,0.003);hat(bus,t,0.1*st.fv+0.02)}
+    else tone(bus,t,660,'triangle',0.16,0.1,0.003);
+  },
+  discover(st,dt){
+    const s=this.s,f=s.flags,h=s.heat,prev=s.prevPh;s.prevPh=st.ph;
+    let msg='';
+    if(prev!==st.ph){
+      const k=prev+'>'+st.ph;
+      msg={'water>boil':'100℃！ ぶくぶく ふっとうしはじめた！','boil>vapor':'ぜんぶ水蒸気になったら、また温度が上がりはじめた！',
+        'vapor>boil':'100℃で、水蒸気が 水にもどりはじめた。','boil>water':'ぜんぶ水にもどったら、また温度が下がりはじめた。',
+        'water>melt':'0℃！ こおりはじめた！','melt>water':'ぜんぶ とけたら、また温度が上がりはじめた。','ice>melt':'0℃で、氷がとけはじめた。'}[k]||'';
+      if(k==='melt>ice'){f.vol=true;msg='ぜんぶ氷になった。点線（水のときの水面）より 少し高いね。水はこおると 体積がふえるんだ！'+(s.unlocked?' 本番の準備もできてるよ！':'')}
+    }
+    if(st.ph==='water'&&h!==0){if(s.riseRef==null)s.riseRef=st.T;if(!f.rise&&Math.abs(st.T-s.riseRef)>=15){f.rise=true;msg=h>0?'温度が上がるほど、粒がはやく動いて テンポもはやくなる！':'温度が下がるほど、粒がゆっくりになって テンポもおそくなる！'}}
+    else s.riseRef=null;
+    if(st.ph==='boil'&&h!==0){s.pl100+=dt;if(!f.b100&&s.pl100>1.5){f.b100=true;msg=h>0?'あれ？ 熱しているのに 100℃のまま！ テンポも変わらない。熱は 水を水蒸気に変えるのに使われているんだ。':'冷やしているのに 100℃のまま！ 水蒸気が ぜんぶ水にもどるまで、温度は下がらない。'}}
+    if(st.ph==='melt'&&h!==0){s.pl0+=dt;if(!f.f0&&s.pl0>1.5){f.f0=true;msg=h<0?'冷やしているのに 0℃のまま！ こおりきるまで、温度は下がらないんだ。':'熱しているのに 0℃のまま！ とけきるまで、温度は上がらないんだ。'}}
+    if(!s.unlocked&&f.b100&&f.f0){s.unlocked=true;$('#go').disabled=false;msg+=(msg?' ':'')+'0℃と100℃のひみつ、両方見つけたね！ 本番の舞踏会へいこう！'}
+    if(h===0&&!s.unlocked){s.idle+=dt;if(s.idle>8){s.idle=-30;msg='ランプで熱したり、氷で冷やしたりしてみよう！'}}else s.idle=0;
+    if(!s.unlocked&&!msg&&st.ph==='vapor'&&f.b100&&!f.f0&&!s.said.need0){s.said.need0=1;msg='100℃のひみつは見つけた！ こんどは 冷やして 0℃のところも見てみよう。'}
+    if(!s.unlocked&&!msg&&st.ph==='ice'&&f.f0&&!f.b100&&!s.said.need100){s.said.need100=1;msg='0℃のひみつは見つけた！ こんどは 熱して 100℃のところも見てみよう。'}
+    if(msg){say(msg);this.checks()}
+  },
+  items(){const f=this.s.flags;return[[f.rise,'温度と 粒のテンポの関係'],[f.b100,'100℃で 何が起こる？'],[f.f0,'0℃で 何が起こる？'],[f.vol,'こおると 体積は？']]},
+  checks(){$('#checks').innerHTML=this.items().map(([on,t])=>`<span class="${on?'on':''}">${on?'✔':'□'} ${t}</span>`).join('')},
+  layout(play){
+    if(play){const fw=Math.min(240,W*0.36),fh=Math.min(H*0.5,280);const fx=W/2-fw/2-30,fy=Math.max(50,H*0.12);return{fx,fy,fw,fh,thx:fx+fw+46}}
+    if(W>=620){const fw=Math.min(220,W*0.28),fh=Math.min(H*0.5,270),fx=W*0.08,fy=Math.max(40,H*0.1);
+      return{fx,fy,fw,fh,thx:fx+fw+44,graph:{x:fx+fw+100,y:fy,w:W-(fx+fw+100)-24,h:fh}}}
+    const fw=Math.min(170,W*0.4),fh=Math.min(H*0.4,220),fx=W*0.1,fy=20;
+    return{fx,fy,fw,fh,thx:fx+fw+40,graph:{x:fx+fw+90,y:fy,w:W-(fx+fw+90)-14,h:fh}};
+  },
+  drawFlask(L,st,heat,glow,time){
+    const{fx,fy,fw,fh}=L,ps=this.s?this.s.parts:null;
+    // 熱源
+    const by=fy+fh;
+    if(heat>0){const fl=1+Math.sin(time*30)*0.08;g.fillStyle='#16152b';g.fillRect(fx+fw/2-26,by+34,52,22);
+      g.fillStyle='#e8622c';g.beginPath();g.moveTo(fx+fw/2-12,by+34);g.quadraticCurveTo(fx+fw/2,by+34-34*fl,fx+fw/2+12,by+34);g.fill();
+      g.fillStyle='#ffd56a';g.beginPath();g.moveTo(fx+fw/2-6,by+34);g.quadraticCurveTo(fx+fw/2,by+34-18*fl,fx+fw/2+6,by+34);g.fill()}
+    if(heat<0){g.fillStyle='rgba(74,144,217,.16)';g.strokeStyle='rgba(74,144,217,.6)';g.lineWidth=2;
+      g.beginPath();g.roundRect(fx-18,fy+fh*0.45,fw+36,fh*0.55+18,14);g.fill();g.stroke();
+      g.fillStyle='rgba(255,255,255,.9)';for(let i=0;i<6;i++){const x=i<3?fx-12:fx+fw+4,y=fy+fh*0.55+(i%3)*fh*0.14;g.fillRect(x,y,10,10)}}
+    // ガラス
+    g.fillStyle='#fff';g.strokeStyle='#16152b';g.lineWidth=2.5;
+    g.beginPath();g.roundRect(fx,fy,fw,fh,[6,6,28,28]);g.fill();
+    // 中身
+    const wFrac=Math.max(0,1-st.fi-st.fv);
+    if(wFrac>0){g.fillStyle=`rgba(74,144,217,${0.18*wFrac+0.04})`;g.fillRect(fx+3,fy+fh*0.52,fw-6,fh*0.48-4)}
+    if(st.fi>0){g.fillStyle=`rgba(180,220,255,${0.45*st.fi})`;g.fillRect(fx+3,fy+fh*0.47,fw-6,fh*0.53-4)}
+    if(st.fv>0){g.fillStyle=`rgba(200,210,235,${0.25*st.fv})`;g.fillRect(fx+3,fy+3,fw-6,fh-6)}
+    g.setLineDash([5,5]);g.strokeStyle='rgba(22,21,43,.35)';g.lineWidth=1;g.beginPath();g.moveTo(fx+4,fy+fh*0.52);g.lineTo(fx+fw-4,fy+fh*0.52);g.stroke();g.setLineDash([]);
+    if(st.ph==='boil'&&heat>=0){g.strokeStyle='rgba(74,144,217,.7)';g.lineWidth=1.5;for(let i=0;i<7;i++){const k=((time*0.9+i*0.37)%1),x=fx+fw*(0.15+0.7*((i*0.61)%1)),y=fy+fh*(0.94-0.4*k);g.beginPath();g.arc(x,y,3+k*4,0,7);g.stroke()}}
+    // 粒
+    if(ps){const pr=Math.max(4,fw*0.03);
+      for(const p of ps){const x=fx+p.x*fw,y=fy+p.y*fh;
+        g.fillStyle=p.kind==='ice'?'#8fc4f0':p.kind==='vap'?'#b9c6e6':'#2f6fcf';
+        g.beginPath();g.arc(x,y,pr*(1+glow*0.35),0,7);g.fill();
+        if(glow>0.05){g.strokeStyle=`rgba(229,160,25,${glow})`;g.lineWidth=2;g.stroke()}}}
+    g.strokeStyle='#16152b';g.lineWidth=2.5;g.beginPath();g.roundRect(fx,fy,fw,fh,[6,6,28,28]);g.stroke();
+    // ふた（黒渦の封印）
+    g.fillStyle='#16152b';g.fillRect(fx-6,fy-12,fw+12,12);
+    text('封',fx+fw/2,fy-6,'900 10px "Zen Maru Gothic",sans-serif','#ffd56a');
+    return{x:fx+fw/2,y:fy+fh*0.55,r:26};
+  },
+  drawThermo(L,T,num=true){
+    const x=L.thx,top=L.fy,bot=L.fy+L.fh,yOf=t=>bot-(t+20)/140*(bot-top);
+    g.fillStyle='#fff';g.strokeStyle='#16152b';g.lineWidth=2;g.beginPath();g.roundRect(x-7,top-6,14,bot-top+12,7);g.fill();g.stroke();
+    g.beginPath();g.arc(x,bot+14,12,0,7);g.fillStyle='#d2493f';g.fill();g.stroke();
+    g.fillStyle='#d2493f';g.fillRect(x-3.5,yOf(T),7,bot+6-yOf(T));
+    for(let t=-20;t<=120;t+=20){const y=yOf(t);g.strokeStyle='#16152b';g.lineWidth=t%100===0?2:1;g.beginPath();g.moveTo(x+8,y);g.lineTo(x+(t%100===0?18:13),y);g.stroke();
+      if(t===0||t===100)text(t+'℃',x+22,y,'700 12px Outfit,sans-serif','#16152b','left')}
+    if(num)text(Math.round(T)+'℃',x,top-24,'700 20px Outfit,sans-serif','#d2493f');
+  },
+  drawGraph(r){
+    if(!r||r.w<90)return;const s=this.s;
+    g.fillStyle='#fff';g.strokeStyle='#e4e2ee';g.lineWidth=1;g.beginPath();g.roundRect(r.x,r.y,r.w,r.h,10);g.fill();g.stroke();
+    const px=12,top=r.y+26,bot=r.y+r.h-px,left=r.x+38,right=r.x+r.w-px,yOf=t=>bot-(t+20)/140*(bot-top);
+    text('温度の変化',r.x+12,r.y+14,'700 12px "Zen Maru Gothic",sans-serif','#6f6d88','left');
+    for(const t of [0,100]){g.strokeStyle='rgba(210,73,63,.35)';g.setLineDash([4,4]);g.beginPath();g.moveTo(left,yOf(t));g.lineTo(right,yOf(t));g.stroke();g.setLineDash([]);text(t+'℃',left-6,yOf(t),'700 11px Outfit,sans-serif','#d2493f','right')}
+    g.strokeStyle='#e4e2ee';g.beginPath();g.moveTo(left,top);g.lineTo(left,bot);g.lineTo(right,bot);g.stroke();
+    const span=30,t1=s.simT,t0=t1-span;g.strokeStyle='#16152b';g.lineWidth=2.5;g.beginPath();let first=true;
+    for(const p of s.samples){if(p.t<t0)continue;const x=left+(p.t-t0)/span*(right-left),y=yOf(p.T);first?g.moveTo(x,y):g.lineTo(x,y);first=false}g.stroke();
+    text('時間 →',right,bot-8,'600 11px "Zen Maru Gothic",sans-serif','#6f6d88','right');
+  },
+  /* ---------- 本番：ハイウェイ型。粒のすがた＝操作 ---------- */
+  highway:true,readySeen:false,LOOK:1.5,
+  buildPlay(m){
+    const ICE=[['tap',0],['tap',1],['tap',2],['tap',3]],
+      WA=[['hold',0,1.5],['tap',2],['tap',3]],WB=[['hold',0,2.5],['tap',3]],
+      IW=[['tap',0],['tap',1],['hold',2,1.5]],WV=[['hold',0,1.5],['flick',2],['flick',3]],
+      VAP=[['flick',0],['tap',1],['tap',1.5],['flick',2],['flick',3]],VW=[['flick',0],['flick',1],['hold',2,1.5]];
+    const H1=[{n:4,T0:-20,T1:-20,ph:'ice',bars:[]},
+      {n:8,T0:-20,T1:0,ph:'ice',bars:[ICE,ICE],msg:'❄ 氷の粒（固体）は その場でふるえる → タップ！'},
+      {n:12,T0:0,T1:0,ph:'melt',bars:[ICE,IW,WA],msg:'0℃！ 氷がとけはじめた。ながおしが まざってくるよ',vmsg:'黒渦「熱してるんだから テンポも上がるはず！」…温度計を見て！'},
+      {n:20,T0:0,T1:100,ph:'water',bars:[WA,WB,WA,WB,WA],msg:'💧 水の粒（液体）は ながれる → ながおし！ 温度が上がると テンポもアップ'},
+      {n:12,T0:100,T1:100,ph:'boil',bars:[WA,WV,VAP],msg:'100℃で ふっとう！ 水蒸気が とびだしはじめた',vmsg:'黒渦「まだまだ はやくなるぞ！」…ほんとうに？'},
+      {n:8,T0:100,T1:120,ph:'vapor',bars:[VAP,VAP],msg:'☁ 水蒸気の粒（気体）は とびまわる → 上にはじく！'}];
+    const C1=[{n:4,T0:120,T1:120,ph:'vapor',bars:[]},
+      {n:8,T0:120,T1:100,ph:'vapor',bars:[VAP,VAP],msg:'☁ 水蒸気の粒（気体）は とびまわる → 上にはじく！'},
+      {n:12,T0:100,T1:100,ph:'boil',bars:[VAP,VW,WA],msg:'100℃！ 水蒸気が 水にもどりはじめた',vmsg:'黒渦「冷やしてるんだから テンポも下がるはず！」…温度計を見て！'},
+      {n:20,T0:100,T1:0,ph:'water',bars:[WA,WB,WA,WB,WA],msg:'💧 水の粒（液体）は ながれる → ながおし！ 冷えると テンポもダウン'},
+      {n:12,T0:0,T1:0,ph:'melt',bars:[WA,IW,ICE],msg:'0℃で こおりはじめた！ タップが ふえてくるよ',vmsg:'黒渦「もっと おそくなるぞ！」…ほんとうに？'},
+      {n:8,T0:0,T1:-20,ph:'ice',bars:[ICE,ICE],msg:'❄ ぜんぶ氷（固体）に！ その場でふるえる → タップ！'}];
+    const segs=m.dir>0?H1:C1,dir=m.dir,beats=[],info=[],banners=[],vortex=[];let t=0;
+    for(const sg of segs){
+      sg.i0=beats.length;const s0=t;
+      if(sg.msg)banners.push({t:s0-0.3,text:sg.msg});
+      for(let j=0;j<sg.n;j++){const fr=j/sg.n,T=sg.T0+(sg.T1-sg.T0)*fr;
+        let fi=0,fv=0;if(sg.ph==='ice')fi=1;if(sg.ph==='vapor')fv=1;if(sg.ph==='melt')fi=dir>0?1-fr:fr;if(sg.ph==='boil')fv=dir>0?fr:1-fr;
+        beats.push(t);info.push({T,fi,fv,ph:sg.ph});t+=60/tBpm(T)}
+      if(sg.vmsg){vortex.push([s0,t]);banners.push({t:s0+2.2,text:sg.vmsg,v:1})}
+    }
+    const end=t,last=segs[segs.length-1];
+    info.push({T:last.T1,fi:last.ph==='ice'?1:0,fv:last.ph==='vapor'?1:0,ph:last.ph});
+    const bt=x=>{const i=Math.floor(x);if(i>=beats.length)return end;const a=beats[i],b=i+1<beats.length?beats[i+1]:end;return a+(x-i)*(b-a)};
+    const notes=[];let k=0;
+    for(const sg of segs)sg.bars.forEach((bar,bi)=>bar.forEach(([type,o,len])=>{const x=sg.i0+bi*4+o;
+      const n={t:bt(x),type,fake:false,pitch:PENT[MEL[k++%MEL.length]]};if(type==='hold')n.end=bt(x+len);notes.push(n)}));
+    // 黒渦のニセノーツ：すがたが変わる間（テンポ一定）の裏拍に。ながおし中には置かない
+    const reals=notes.slice();
+    for(const sg of segs){if(!sg.vmsg)continue;let c=0;
+      for(const j of[2,5,7,9,10,11]){if(c>=m.fakeCap)break;const ft=bt(sg.i0+j+0.5);
+        if(reals.some(n=>Math.abs(n.t-ft)<0.24||(n.type==='hold'&&ft>n.t-0.1&&ft<n.end+0.15)))continue;
+        notes.push({t:ft,fake:true,type:'tap'});c++}}
+    notes.sort((a,b)=>a.t-b.t);
+    this.play={beats,info,end,dir,parts:makeParts(),last:performance.now(),time:0};
+    return{beats,countIn:4,notes,end,vortex,banners};
+  },
+  ready(){
+    $('#readyCard').innerHTML=`
+      <h2 style="margin:0">粒の舞踏会 ― ノーツのひみつ</h2>
+      <p style="color:var(--sub);margin:4px 0 6px">粒の うごき方が、そのまま 操作になるよ。</p>
+      <div class="ntype"><i style="background:#cfe9ff;border-color:#2f6fcf"></i><span><b>氷の粒（固体）</b><small>その場で ふるえる</small></span><span class="op">タップ</span></div>
+      <div class="ntype"><i style="background:#3d7bd9;border-color:#3d7bd9"></i><span><b>水の粒（液体）</b><small>ながれる。おわりまで 指をはなさない</small></span><span class="op">ながおし</span></div>
+      <div class="ntype"><i style="background:#fff;border-color:#8a94b8"></i><span><b>水蒸気の粒（気体）</b><small>とびだす。指を 上にはじく</small></span><span class="op">フリック ↑</span></div>
+      <div class="ntype"><i style="background:#6a3fd0;border-color:#d9c8ff"></i><span><b>紫のニセノーツ</b><small>0℃と100℃で 黒渦がまぜてくる</small></span><span class="op">たたかない</span></div>
+      <p class="foot">キーボード：スペース＝タップ・ながおし ／ ↑キー＝フリック</p>
+      <div class="row"><button class="btn main" id="readyGo">スタート！</button><button class="btn" id="readyBack">任務えらび</button></div>`;
+    $('#readyGo').onclick=()=>{this.readySeen=true;startPlay()};
+    $('#readyBack').onclick=toTitle;
+  },
+  stateAt(st){
+    const{beats,info,end}=this.play;
+    if(st<=0)return info[0];
+    let i=beats.length-1;while(i>0&&beats[i]>st)i--;
+    const t0=beats[i],t1=i+1<beats.length?beats[i+1]:end,f=clamp01((st-t0)/(t1-t0)),a=info[i],b=info[i+1];
+    return{T:a.T+(b.T-a.T)*f,fi:a.fi+(b.fi-a.fi)*f,fv:a.fv+(b.fv-a.fv)*f,ph:a.ph};
+  },
+  hw(){const fh=Math.min(120,H*0.18),fw=fh*0.9,fy=Math.max(16,H*0.04),hy=fy+fh+10,jy=H-96,lw=Math.min(W*0.74,560),tw=lw*0.14;
+    return{cx:W/2,fx:W/2-fw/2,fy,fw,fh,thx:W/2+fw/2+30,hy,jy,lw,tw}},
+  proj(G,z){const s=(1-z)/(1+2*z),y=G.hy+(G.jy-G.hy)*s;return{y,s,w:G.tw+(G.lw-G.tw)*(y-G.hy)/(G.jy-G.hy)}},
+  bar(G,z,type,fake,alpha){
+    const q=this.proj(G,z),tail=type==='tail',w=q.w*(tail?0.5:0.86),h=Math.max(5,(tail?6:10)+14*Math.min(1.3,q.s)),x=G.cx-w/2,y=q.y-h/2;
+    g.globalAlpha=alpha*Math.min(1,q.s*3+0.2);
+    let f,sk;
+    if(fake){f='#6a3fd0';sk='#d9c8ff'}else if(type==='tap'){f='#cfe9ff';sk='#2f6fcf'}else if(type==='hold'){f='#3d7bd9';sk='#ffffff'}else if(type==='flick'){f='#ffffff';sk='#8a94b8'}else{f='#9cc4ff';sk='#ffffff'}
+    g.fillStyle=f;g.strokeStyle=sk;g.lineWidth=2;g.beginPath();g.roundRect(x,y,w,h,h/2);g.fill();g.stroke();
+    const ic=h*0.36,cx=G.cx,cy=q.y;g.strokeStyle=fake?'#fff':sk;g.lineWidth=Math.max(1.5,h*0.09);
+    if(fake){g.beginPath();for(let a=0;a<Math.PI*2.5;a+=0.3){const r=ic*(1-a/(Math.PI*2.5))+1;g.lineTo(cx+Math.cos(a+z*20)*r,cy+Math.sin(a+z*20)*r)}g.stroke()}
+    else if(type==='tap'){g.beginPath();for(let a=0;a<3;a++){const an=a*Math.PI/3;g.moveTo(cx-Math.cos(an)*ic,cy-Math.sin(an)*ic);g.lineTo(cx+Math.cos(an)*ic,cy+Math.sin(an)*ic)}g.stroke()}
+    else if(type==='hold'){g.fillStyle='#fff';g.beginPath();g.moveTo(cx,cy-ic);g.quadraticCurveTo(cx+ic*0.9,cy+ic*0.3,cx,cy+ic*0.8);g.quadraticCurveTo(cx-ic*0.9,cy+ic*0.3,cx,cy-ic);g.fill()}
+    else if(type==='flick'){g.beginPath();g.moveTo(cx-ic,cy+ic*0.4);g.lineTo(cx,cy-ic*0.6);g.lineTo(cx+ic,cy+ic*0.4);g.stroke();
+      g.fillStyle=sk;g.beginPath();g.moveTo(cx,y-ic*1.5);g.lineTo(cx-ic*0.7,y-ic*0.3);g.lineTo(cx+ic*0.7,y-ic*0.3);g.fill()}
+    g.globalAlpha=1;
+  },
+  drawPlay(st,glow){
+    const p=this.play,now=performance.now(),dt=Math.min(0.05,(now-p.last)/1000);p.last=now;p.time+=dt;
+    const s=this.stateAt(st),G=this.hw(),LOOK=this.LOOK;
+    const col={ice:'#8fc4f0',melt:'#8fc4f0',water:'#5a9cff',boil:'#5a9cff',vapor:'#e4e9ff'}[s.ph];
+    // 温度で背景の色が変わる（冷たい青 → 熱いオレンジ）
+    const k=clamp01((s.T+20)/140);g.fillStyle=`rgba(${Math.round(205+50*k)},${Math.round(228-12*k)},${Math.round(255-75*k)},.6)`;g.fillRect(0,0,W,H);
+    let lb=-9;for(const b of P.spec.beats){if(b>st)break;lb=b}const pulse=Math.exp(-Math.max(0,st-lb)*7);
+    // ハイウェイ
+    const bw=G.tw+(G.lw-G.tw)*(H-G.hy)/(G.jy-G.hy);
+    g.beginPath();g.moveTo(G.cx-G.tw/2,G.hy);g.lineTo(G.cx+G.tw/2,G.hy);g.lineTo(G.cx+bw/2,H);g.lineTo(G.cx-bw/2,H);g.closePath();
+    const hg=g.createLinearGradient(0,G.hy,0,H);hg.addColorStop(0,'rgba(42,40,96,.93)');hg.addColorStop(1,'rgba(22,21,43,.98)');g.fillStyle=hg;g.fill();
+    g.strokeStyle=col;g.lineWidth=3+pulse*4;g.globalAlpha=0.55+0.45*pulse;
+    g.beginPath();g.moveTo(G.cx-G.tw/2,G.hy);g.lineTo(G.cx-bw/2,H);g.moveTo(G.cx+G.tw/2,G.hy);g.lineTo(G.cx+bw/2,H);g.stroke();g.globalAlpha=1;
+    for(const b of P.spec.beats){const z=(b-st)/LOOK;if(z<0)continue;if(z>1)break;const q=this.proj(G,z);
+      g.strokeStyle=`rgba(255,255,255,${0.14*q.s+0.03})`;g.lineWidth=1;g.beginPath();g.moveTo(G.cx-q.w/2,q.y);g.lineTo(G.cx+q.w/2,q.y);g.stroke()}
+    // コンボ
+    if(P.combo>=3){const cy=G.hy+(G.jy-G.hy)*0.36,fs=Math.round(Math.min(72,G.lw*0.14));
+      text(P.combo,G.cx,cy,'700 '+fs+'px Outfit,sans-serif','rgba(255,255,255,.9)');text('コンボ',G.cx,cy+fs*0.62,'900 14px "Zen Maru Gothic",sans-serif','rgba(255,213,106,.95)')}
+    // 判定ライン
+    g.strokeStyle=`rgba(255,213,106,${0.7+0.3*pulse})`;g.lineWidth=4+pulse*4;g.shadowColor='#ffd56a';g.shadowBlur=12+pulse*18;
+    g.beginPath();g.moveTo(G.cx-G.lw/2,G.jy);g.lineTo(G.cx+G.lw/2,G.jy);g.stroke();g.shadowBlur=0;
+    // ながおしの帯
+    for(const n of P.notes){if(n.type!=='hold'||n.fake)continue;if(n.done&&n.holding==null)continue;
+      const za=n.holding!=null?0:(n.t-st)/LOOK,zb=(n.end-st)/LOOK;if(za>1)break;if(zb<-0.1)continue;
+      const a=this.proj(G,Math.max(-0.1,Math.min(1,za))),b=this.proj(G,Math.max(-0.1,Math.min(1,zb)));
+      g.beginPath();g.moveTo(G.cx-a.w*0.32,a.y);g.lineTo(G.cx+a.w*0.32,a.y);g.lineTo(G.cx+b.w*0.32,b.y);g.lineTo(G.cx-b.w*0.32,b.y);g.closePath();
+      g.fillStyle=n.holding!=null?'rgba(110,175,255,.8)':'rgba(61,123,217,.55)';g.fill();
+      g.setLineDash([10,12]);g.lineDashOffset=-p.time*90;g.strokeStyle='rgba(255,255,255,.65)';g.lineWidth=2;g.beginPath();g.moveTo(G.cx,a.y);g.lineTo(G.cx,b.y);g.stroke();g.setLineDash([]);
+      if(zb<=1)this.bar(G,Math.max(-0.1,zb),'tail',false,1)}
+    // ノーツ（奥から描く）
+    for(let i=P.notes.length-1;i>=0;i--){const n=P.notes[i];
+      if(n.done&&n.holding==null)continue;
+      let z=(n.t-st)/LOOK;if(z>1||z<-0.12)continue;
+      if(n.holding!=null||n.pending)z=0;
+      this.bar(G,z,n.type,n.fake,n.pending?0.55+0.45*Math.sin(now/40):1)}
+    // 操作のヒント
+    let hint='';if(P.holds.size)hint='そのまま はなさない！';
+    if(!hint)for(const n of P.notes){if(n.done||n.fake||n.pending)continue;const d=n.t-st;if(d>1)break;if(d>-0.1){hint={tap:'タップ',hold:'ながおし',flick:'上にはじく ↑'}[n.type];break}}
+    if(hint)text(hint,G.cx,G.jy+32,'900 17px "Zen Maru Gothic",sans-serif','#fff');
+    // フラスコ（ノーツはここから飛び出してくる）と温度
+    stepParts(p.parts,dt,s,p.time);
+    const keep=this.s;this.s={parts:p.parts};this.drawFlask({fx:G.fx,fy:G.fy,fw:G.fw,fh:G.fh},s,0,glow,p.time);this.s=keep;
+    this.drawThermo({thx:G.thx,fy:G.fy,fh:G.fh},s.T,false);
+    text(Math.round(s.T)+'℃',G.fx-26,G.fy+G.fh*0.3,'700 34px Outfit,sans-serif','#d2493f','right');
+    text(phLabel(s.ph,p.dir),G.fx-26,G.fy+G.fh*0.62,'900 15px "Zen Maru Gothic",sans-serif','#16152b','right');
+    text(p.dir>0?'🔥 熱している':'🧊 冷やしている',G.fx-26,G.fy+G.fh*0.86,'700 12px "Zen Maru Gothic",sans-serif','#6f6d88','right');
+    text('テンポ',G.thx+66,G.fy+G.fh*0.28,'700 12px "Zen Maru Gothic",sans-serif','#6f6d88','left');
+    text(Math.round(tBpm(s.T)),G.thx+66,G.fy+G.fh*0.56,'700 '+Math.round(28+pulse*6)+'px Outfit,sans-serif','#16152b','left');
+    // ヒットのしぶき
+    if(P.holds.size&&Math.random()<0.6)this.fx('water',1,true);
+    P.fx=P.fx.filter(f=>(f.life-=dt)>0);
+    for(const f of P.fx){f.x+=f.vx*dt;f.y+=f.vy*dt;f.vy+=f.g*dt;f.rot+=dt*6;g.globalAlpha=f.life/f.max;
+      if(f.kind==='ice'){g.save();g.translate(f.x,f.y);g.rotate(f.rot);g.fillStyle='#cfe9ff';g.strokeStyle='#2f6fcf';g.lineWidth=1.5;g.fillRect(-f.size/2,-f.size/2,f.size,f.size);g.strokeRect(-f.size/2,-f.size/2,f.size,f.size);g.restore()}
+      else if(f.kind==='water'){g.fillStyle='#5a9cff';g.beginPath();g.arc(f.x,f.y,f.size,0,7);g.fill()}
+      else{g.fillStyle='rgba(255,255,255,.55)';g.beginPath();g.arc(f.x,f.y,f.size*(1.6-0.6*f.life/f.max),0,7);g.fill()}
+      g.globalAlpha=1}
+    return{x:G.cx,y:G.jy-40,r:0};
+  },
+  fx(kind,n,small){const G=this.hw(),v=kind==='vapor';for(let i=0;i<n;i++){const a=-Math.PI/2+(Math.random()-0.5)*(v?0.7:2.6),sp=(v?520:280)*(0.5+Math.random())*(small?0.5:1),life=v?0.4:0.55;
+    P.fx.push({kind,x:G.cx+(Math.random()-0.5)*G.lw*(small?0.2:0.4),y:G.jy,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,g:v?-200:800,life,max:life,size:kind==='water'?3+Math.random()*3:v?3+Math.random()*4:5+Math.random()*5,rot:Math.random()*6})}},
+  onHit(n){this.fx(n.type==='tap'?'ice':n.type==='hold'?'water':'vapor',n.type==='flick'?6:9)},
+  decoFrame(){},
+  notebook(){const h=cur.dir>0,vol=!!(this.s&&this.s.flags&&this.s.flags.vol);return{
+    items:[[true,'氷（固体）は その場でふるえ、水（液体）は ながれ、水蒸気（気体）は とびまわる'],
+      [true,h?'温度が上がると 粒の動き（テンポ）が はやくなる':'温度が下がると 粒の動き（テンポ）が おそくなる'],
+      [true,h?'100℃で ふっとうしている間は、熱しても 100℃のまま':'100℃で 水蒸気が水にもどる間は、冷やしても 100℃のまま'],
+      [true,h?'0℃で とけている間は、熱しても 0℃のまま':'0℃で こおっている間は、冷やしても 0℃のまま'],
+      [vol,vol?'水がこおると、体積が少しふえる':'（実験室で見つけられる ひみつが もう1つ…）']],
+    concl:'⇒ 水は100℃でふっとうし、0℃でこおる。すがたが変わっている間は、温度は変わらない！',
+    fn:'※「粒」で考える見方は、中学校でくわしく習うよ。'}}
+};
+const STAGES=[Pend,Part];
+
+/* ======================= タイトル ======================= */
+const starStr=n=>'★'.repeat(n)+'<i>'+'★'.repeat(3-n)+'</i>';
+function renderTitle(){
+  $('#missions').innerHTML=STAGES.map(st=>`<div class="sthead"><b>${st.name}</b><small>${st.unit}</small></div><div class="missions">${
+    st.missions.map(m=>`<button class="mbtn ${st===Part?'particle':''}" data-s="${st.id}" data-id="${m.id}"><span class="no">任務${m.id}</span><span><b>${m.name}</b><small>${st.desc(m)}</small></span><span class="stars">${starStr(best[st.id+m.id]||0)}</span></button>`).join('')}</div>`).join('');
+}
+$('#missions').addEventListener('click',e=>{const b=e.target.closest('.mbtn');if(!b)return;ensureAudio();
+  const st=STAGES.find(x=>x.id===b.dataset.s);startMission(st,st.missions.find(m=>m.id==b.dataset.id))});
+function startMission(st,m){if(S)S.leaveLab();S=st;cur=m;st.readySeen=false;if(st.prepare)st.prepare(m);startPlay()}
+function enterLab(st,m){if(S&&S!==st)S.leaveLab();S=st;cur=m;setMode('lab');st.enterLab(m)}
+function toTitle(){if(S)S.leaveLab();renderTitle();setMode('title')}
+$('#toTitle').onclick=toTitle;
+
+/* ======================= 本番エンジン（共通） ======================= */
+const PERF=0.075,GOOD=0.15,FAKEWIN=0.1,HOLD_GRACE=0.15,FLICK_PX=26;
+const ROOTS=[130.81,110,87.31,98];
+let P=null;
+function whoosh(dest,t,v=0.18){const s=ac.createBufferSource();s.buffer=noiseBuf;const f=ac.createBiquadFilter();f.type='bandpass';f.Q.value=1.2;f.frequency.setValueAtTime(700,t);f.frequency.exponentialRampToValueAtTime(5000,t+0.18);const gn=ac.createGain();s.connect(f).connect(gn).connect(dest);env(gn,t,0.01,v,0.17);s.start(t);s.stop(t+0.22)}
+function startPlay(){
+  S.leaveLab();ensureAudio();
+  if(S.ready&&!S.readySeen){setMode('ready');S.ready();return}
+  const spec=S.buildPlay(cur);
+  P={spec,notes:spec.notes.map(n=>({type:'tap',...n,done:false,holding:null,pending:false})),t0:ac.currentTime+0.8,bus:newBus(0.9),
+     c:{perfect:0,good:0,miss:0,avoided:0,fooled:0,held:0,broke:0},score:0,combo:0,maxCombo:0,pops:[],bursts:[],fx:[],bi:0,ended:false,
+     holds:new Map(),flicks:new Map(),hs:new Map()};
+  P.spec.banners.sort((a,b)=>a.t-b.t);
+  P.endT=spec.end+1.2;
+  const{beats,countIn,end,vortex}=spec,bus=P.bus,t0=P.t0;
+  for(let i=0;i<beats.length;i++){
+    const t=t0+beats[i],dt=(i+1<beats.length?beats[i+1]:end)-beats[i];
+    if(i<countIn){wood(bus,t,i===0?0.4:0.28);continue}
+    const inV=vortex.some(([a,b])=>beats[i]>=a&&beats[i]<b);
+    kick(bus,t,inV?0.55:0.7);hat(bus,t+dt/2);
+    if((i-countIn)%4===0)bass(bus,t,ROOTS[((i-countIn)/4)%4],dt*3.6);
+  }
+  P.notes.forEach(x=>{const t=t0+x.t;if(x.fake)fakeSnd(bus,t);else tone(bus,t,x.pitch,'sine',0.07,x.type==='hold'?Math.max(0.3,x.end-x.t):0.5,0.004)});
+  for(const[a,b]of vortex){const dr=ac.createOscillator(),dg=ac.createGain(),lp=ac.createBiquadFilter();dr.type='sawtooth';dr.frequency.value=55;lp.type='lowpass';lp.frequency.value=260;
+    dr.connect(lp).connect(dg).connect(bus);const cs=t0+a,ce=t0+b;dg.gain.setValueAtTime(0.0001,cs-0.6);dg.gain.exponentialRampToValueAtTime(0.09,cs);dg.gain.setValueAtTime(0.09,ce-0.6);dg.gain.exponentialRampToValueAtTime(0.0001,ce);dr.start(cs-0.6);dr.stop(ce+0.1)}
+  const te=t0+end;kick(bus,te,0.8);[523.25,659.25,783.99,1046.5].forEach((f,i)=>bell(bus,te+i*0.02,f,0.14));
+  document.body.classList.toggle('hw',!!S.highway);
+  setMode('play');hudCache='';updateHud();
+}
+const heard=()=>ac.currentTime-outLat()-P.t0;
+const judgeTime=()=>heard()-calib;
+function hit(n,perf,label){
+  perf?P.c.perfect++:P.c.good++;P.combo++;P.maxCombo=Math.max(P.maxCombo,P.combo);
+  P.score+=(perf?100:60)+Math.min(50,P.combo*2);
+  pop(label||(perf?'ぴったり！':'おしい'),'#e5a019');P.bursts.push({born:performance.now()});
+  const now=ac.currentTime;
+  if(n.type==='flick')whoosh(P.bus,now);else bell(P.bus,now,n.pitch*2,perf?0.16:0.1);
+  if(n.type==='hold'){const o=ac.createOscillator(),gn=ac.createGain();o.type='triangle';o.frequency.value=n.pitch/2;gn.gain.setValueAtTime(0.0001,now);gn.gain.exponentialRampToValueAtTime(0.07,now+0.05);o.connect(gn).connect(P.bus);o.start(now);P.hs.set(n,{o,gn})}
+  if(S.onHit)S.onHit(n);
+}
+function stopHold(n){const h=P.hs.get(n);if(!h)return;P.hs.delete(n);const t=ac.currentTime;h.gn.gain.cancelScheduledValues(t);h.gn.gain.setValueAtTime(Math.max(0.0001,h.gn.gain.value),t);h.gn.gain.exponentialRampToValueAtTime(0.0001,t+0.08);h.o.stop(t+0.1)}
+function holdDone(n,ok){n.done=true;n.holding=null;stopHold(n);
+  if(ok){P.c.held++;P.score+=50;pop('ながれた！','#3d7bd9');if(S.onHit)S.onHit({type:'hold'})}
+  else{P.c.broke++;P.combo=0;pop('とぎれた…','#d2493f')}}
+function weakFlick(f){const n=f.n;n.pending=false;n.done=true;P.c.good++;P.combo++;P.maxCombo=Math.max(P.maxCombo,P.combo);P.score+=30;pop('上に はじいて！','#8a94b8');whoosh(P.bus,ac.currentTime,0.06)}
+function onDown(id,y){
+  if(mode==='calib'){calTap();return}
+  if(mode!=='play'||!P||P.ended)return;
+  const t=judgeTime();let bn=null,bd=1e9;
+  for(const x of P.notes){if(x.done||x.pending||x.holding!=null)continue;const d=t-x.t,w=x.fake?FAKEWIN:GOOD;if(Math.abs(d)<=w&&Math.abs(d)<bd){bd=Math.abs(d);bn=x}if(x.t-t>0.3)break}
+  if(!bn)return;
+  if(bn.fake){bn.done=true;P.c.fooled++;P.combo=0;P.score=Math.max(0,P.score-30);pop('だまされた…','#6a3fd0');tone(P.bus,ac.currentTime,180,'sawtooth',0.12,0.25);updateHud();return}
+  const perf=bd<=PERF;
+  if(bn.type==='flick'){bn.pending=true;P.flicks.set(id,{n:bn,y,tDown:t,perf});return}
+  hit(bn,perf);
+  if(bn.type==='hold'){bn.holding=id;P.holds.set(id,bn)}else bn.done=true;
+  updateHud();
+}
+function onMove(id,y){if(!P||P.ended)return;const f=P.flicks.get(id);if(f&&f.y-y>=FLICK_PX){P.flicks.delete(id);f.n.pending=false;f.n.done=true;hit(f.n,f.perf);updateHud()}}
+function onUp(id){if(!P||P.ended)return;
+  const f=P.flicks.get(id);if(f){P.flicks.delete(id);weakFlick(f)}
+  const n=P.holds.get(id);if(n){P.holds.delete(id);holdDone(n,judgeTime()>=n.end-HOLD_GRACE)}
+  updateHud()}
+function autoJudge(){
+  const t=judgeTime();
+  for(const[id,f]of P.flicks)if(t-f.tDown>0.3){P.flicks.delete(id);weakFlick(f)}
+  for(const[id,n]of P.holds)if(t>=n.end){P.holds.delete(id);holdDone(n,true)}
+  for(const x of P.notes){if(x.done||x.pending||x.holding!=null)continue;if(x.t>t)break;
+    if(x.fake){if(t-x.t>FAKEWIN){x.done=true;P.c.avoided++;P.score+=30;pop('見ぬいた！','#1f9a6a')}}
+    else if(t-x.t>GOOD){x.done=true;P.c.miss++;P.combo=0;pop('ミス','#d2493f')}}
+  updateHud();
+}
+function pop(t,color){P.pops.push({text:t,color,born:performance.now()})}
+let hudCache='';
+function updateHud(){const s=P.combo+'|'+P.score;if(s===hudCache)return;hudCache=s;$('#combo').textContent=P.combo;$('#score').textContent=P.score}
+function playFrame(){
+  autoJudge();
+  const st=heard(),sp=P.spec,now=performance.now();
+  while(P.bi<sp.banners.length&&st>=sp.banners[P.bi].t){const b=sp.banners[P.bi++];banner(b.text,b.v)}
+  let vin=0;for(const[a,b]of sp.vortex)vin=Math.max(vin,clamp01((st-(a-1))/1)*clamp01((b-st)/1));
+  const vort=()=>{drawVortex(W*0.88,H*0.42,Math.min(W,H)*0.2,vin*0.5,-st*1.6);drawVortex(W*0.1,H*0.66,Math.min(W,H)*0.13,vin*0.4,-st*2.2)};
+  if(!S.highway)vort();
+  let glow=0;for(const x of P.notes){if(x.fake)continue;const d=st-x.t;if(d>-0.02&&d<0.22)glow=Math.max(glow,1-d/0.22);if(x.t>st+1)break}
+  const f=S.drawPlay(st,glow);
+  if(S.highway)vort();
+  else{
+    for(const x of P.notes){const dt=x.t-st;if(dt>1.1)break;if(dt<-0.05||x.done)continue;
+      const R=f.r+8+dt*150,a=Math.min(1,(1.1-dt)*1.6);g.lineWidth=x.fake?3:3.5;
+      if(x.fake){g.strokeStyle=`rgba(106,63,208,${a})`;g.setLineDash([6,5]);g.lineDashOffset=st*40}else{g.strokeStyle=`rgba(229,160,25,${a})`;g.setLineDash([])}
+      g.beginPath();g.arc(f.x,f.y,R,0,7);g.stroke();g.setLineDash([])}
+    P.bursts=P.bursts.filter(b=>now-b.born<400);
+    for(const b of P.bursts){const k=(now-b.born)/400;g.strokeStyle=`rgba(229,160,25,${1-k})`;g.lineWidth=4*(1-k)+1;g.beginPath();g.arc(f.x,f.y,f.r+10+k*60,0,7);g.stroke()}
+    const ly=H-60,hx=W/2,spd=Math.max(220,W*0.32);
+    g.strokeStyle='#e4e2ee';g.lineWidth=2;g.beginPath();g.moveTo(16,ly);g.lineTo(W-16,ly);g.stroke();
+    g.strokeStyle='#16152b';g.lineWidth=3;g.beginPath();g.arc(hx,ly,16,0,7);g.stroke();
+    g.strokeStyle='rgba(22,21,43,.12)';g.lineWidth=1;
+    for(const bt of sp.beats){const x=hx+(bt-st)*spd;if(x<0)continue;if(x>W)break;g.beginPath();g.moveTo(x,ly-12);g.lineTo(x,ly+12);g.stroke()}
+    for(const x of P.notes){const px=hx+(x.t-st)*spd;if(px>W+20)break;if(px<-20||x.done)continue;
+      if(x.fake){g.save();g.translate(px,ly);g.rotate(-st*6);g.beginPath();for(let a=0;a<Math.PI*2.5;a+=0.3){const rr=11*(1-a/(Math.PI*2.5))+2;g.lineTo(Math.cos(a)*rr,Math.sin(a)*rr)}g.strokeStyle='#6a3fd0';g.lineWidth=3;g.stroke();g.restore()}
+      else{g.fillStyle='#e5a019';g.strokeStyle='#16152b';g.lineWidth=2;g.beginPath();g.arc(px,ly,11,0,7);g.fill();g.stroke()}}
+  }
+  P.pops=P.pops.filter(p=>now-p.born<700);
+  P.pops.forEach((p,i)=>{const k=(now-p.born)/700;g.globalAlpha=1-k;text(p.text,f.x,f.y-f.r-26-k*30-i*4,'900 22px "Zen Maru Gothic",sans-serif',p.color);g.globalAlpha=1});
+  g.fillStyle='#e4e2ee';g.fillRect(0,0,W,4);g.fillStyle='#16152b';g.fillRect(0,0,W*clamp01(st/P.endT),4);
+  if(st>P.endT)finish();
+}
+function finish(){
+  P.ended=true;for(const n of[...P.hs.keys()])stopHold(n);P.bus.disconnect();
+  const real=P.notes.filter(x=>!x.fake).length;
+  const acc=Math.max(0,(P.c.perfect+P.c.good*0.6-P.c.fooled*0.5-P.c.broke*0.5)/real);
+  const st=acc>=0.9?3:acc>=0.7?2:acc>=0.4?1:0,key=S.id+cur.id,fc=P.c.miss+P.c.broke+P.c.fooled===0;
+  if(st>(best[key]||0)){best[key]=st;store.set('best',best)}
+  const nb=S.notebook(),next=S.missions.find(m=>m.id===cur.id+1);
+  $('#resCard').innerHTML=`
+    <h2>${fc?'🎉 フルコンボ！ ':''}${st>=1?(S===Part?'粒の舞踏会、大成功！':'鐘のリズムが もどった！'):'もう少し！'}</h2>
+    <div class="big">${starStr(st)}</div>
+    <div class="grid4">
+      <div><small>スコア</small><b>${P.score}</b></div><div><small>ぴったり</small><b>${P.c.perfect}</b></div>
+      <div><small>おしい</small><b>${P.c.good}</b></div><div><small>ミス</small><b>${P.c.miss}</b></div>
+      ${S.highway?`<div><small>ながれた</small><b>${P.c.held}</b></div><div><small>とぎれた</small><b>${P.c.broke}</b></div>`:''}
+      <div><small>ニセを見ぬいた</small><b>${P.c.avoided}</b></div><div><small>だまされた</small><b>${P.c.fooled}</b></div>
+      <div><small>最大コンボ</small><b>${P.maxCombo}</b></div>
+    </div>
+    <div class="book"><h3>📓 調査帳 ― わかったこと</h3>
+      <ul>${nb.items.map(([on,t])=>`<li>${on?'✔':'□'} ${t}</li>`).join('')}</ul>
+      <div class="concl">${nb.concl}</div>${nb.fn?`<div class="fn">${nb.fn}</div>`:''}
+    </div>
+    <div class="row">
+      <button class="btn main" id="rAgain">もう一度</button><button class="btn" id="rLab">🔬 実験室で くわしく調べる</button>
+      ${next?'<button class="btn" id="rNext">次の任務へ</button>':''}<button class="btn" id="rTitle">任務えらび</button>
+    </div>`;
+  setMode('result');
+  $('#rAgain').onclick=()=>startPlay();
+  $('#rLab').onclick=()=>enterLab(S,cur);
+  if(next)$('#rNext').onclick=()=>startMission(S,next);
+  $('#rTitle').onclick=toTitle;
+}
+$('#quit').onclick=()=>{if(P){P.ended=true;for(const n of[...P.hs.keys()])stopHold(n);P.bus.disconnect()}toTitle()};
+
+/* ======================= ずれ調整 ======================= */
+const CAL={iv:0.6,n:12,lead:4};let cal=null;
+$('#toCalib').onclick=()=>{ensureAudio();const prev=mode;if(S&&prev==='lab')S.leaveLab();cal={prev};setMode('calib');$('#calRes').textContent=`今のずれ：${Math.round(calib*1000)} ms`;$('#calPulse').textContent='–'};
+$('#calStart').onclick=e=>{e.stopPropagation();ensureAudio();if(cal&&cal.bus)cal.bus.disconnect();const bus=newBus(0.9);cal={prev:cal?cal.prev:'title',bus,t0:ac.currentTime+0.5,taps:[],running:true};
+  for(let k=0;k<CAL.n;k++)wood(bus,cal.t0+k*CAL.iv,k<CAL.lead?0.25:0.45);$('#calRes').textContent=''};
+$('#calBack').onclick=e=>{e.stopPropagation();const p=cal&&cal.prev;if(cal&&cal.bus)cal.bus.disconnect();cal=null;
+  if(p==='lab'){setMode('lab');S.resumeLab()}else if(p==='result'){setMode('result')}else toTitle()};
+function calTap(){if(!cal||!cal.running)return;const t=ac.currentTime-outLat()-cal.t0,k=Math.round(t/CAL.iv);if(k<CAL.lead||k>=CAL.n)return;const d=t-k*CAL.iv;if(Math.abs(d)<0.3)cal.taps.push(d)}
+function calTick(){
+  if(!cal||!cal.running)return;const t=ac.currentTime-outLat()-cal.t0,k=Math.round(t/CAL.iv);
+  const p=$('#calPulse');p.classList.toggle('on',Math.abs(t-k*CAL.iv)<0.07&&k>=0&&k<CAL.n);
+  p.textContent=k<0?'–':k<CAL.lead?['よー','い','',''][k]||'':Math.min(CAL.n-CAL.lead,k-CAL.lead+1);
+  if(t>CAL.n*CAL.iv+0.3){cal.running=false;cal.bus.disconnect();
+    if(cal.taps.length>=4){const s=[...cal.taps].sort((a,b)=>a-b);calib=s[Math.floor(s.length/2)];store.set('calib',calib);$('#calRes').textContent=`ずれ：${Math.round(calib*1000)} ms に合わせたよ！`}
+    else $('#calRes').textContent='タップが少なかったみたい。もう一度やってみよう。';p.textContent='✔'}
+}
+
+/* ======================= 入力とループ ======================= */
+const stageEl=$('#stage'),TAPKEYS=[' ','Enter','f','j','F','J'];
+stageEl.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;if(mode==='play'||mode==='calib'){e.preventDefault();try{stageEl.setPointerCapture(e.pointerId)}catch(_){}onDown('p'+e.pointerId,e.clientY)}});
+stageEl.addEventListener('pointermove',e=>{if(mode==='play')onMove('p'+e.pointerId,e.clientY)});
+for(const ev of['pointerup','pointercancel'])stageEl.addEventListener(ev,e=>{if(mode==='play')onUp('p'+e.pointerId)});
+addEventListener('keydown',e=>{if(!e.repeat&&mode==='ready'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();$('#readyGo').click();return}
+  if(e.repeat||!(mode==='play'||mode==='calib'))return;
+  if(TAPKEYS.includes(e.key)){e.preventDefault();onDown('k'+e.key.toLowerCase(),0)}
+  else if(mode==='play'&&['ArrowUp','w','W'].includes(e.key)){e.preventDefault();const id='u'+e.key;onDown(id,100);onMove(id,0);onUp(id)}});
+addEventListener('keyup',e=>{if(mode==='play'&&TAPKEYS.includes(e.key))onUp('k'+e.key.toLowerCase())});
+function frame(){
+  requestAnimationFrame(frame);
+  if(!W||!H)return;
+  g.setTransform(DPR,0,0,DPR,0,0);drawBackdrop();
+  if(mode==='lab'&&ac)S.labFrame();
+  else if(mode==='play'&&P&&!P.ended)playFrame();
+  else{calTick();Pend.decoFrame()}
+}
+renderTitle();setMode('title');requestAnimationFrame(frame);
+</script>
+</body>
+</html>

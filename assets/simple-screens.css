@@ -1,0 +1,5 @@
+/* 画面の 文字は 最小限に。
+   タイトル：「元素サイファー！」と「タップして はじめる」だけ。
+   曲えらび：コスミーの 後ろの「リズム バトル」、DEMO PLAY、曲名、ハイスコア だけ。 */
+#title .logo svg,#title .l1,#title .l3,#title .crew-sticker,#title .title-tag{display:none !important}
+#select .selL h2,#select .select-heading small,#select .song .track-no,#select .song small,#select .song .quiz-best,#select .controls-hint{display:none !important}

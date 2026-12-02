@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ゲームの 文字 ラボ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@700;900&family=Baloo+2:wght@800&family=Mochiy+Pop+One&family=Dela+Gothic+One&family=Potta+One&family=Hachi+Maru+Pop&family=RocknRoll+One&family=M+PLUS+Rounded+1c:wght@800;900&family=Rampart+One&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#cfeefa;font-family:"Zen Maru Gothic",sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;justify-content:center;padding:6px;z-index:2;flex-wrap:wrap;background:#ffffffb0}
+.tab{border:0;border-radius:12px;background:#f5fcff;color:#4f76aa;font:900 13px "Zen Maru Gothic";padding:6px 10px;min-height:40px;box-shadow:0 3px #7fb4dd55}
+.tab[aria-pressed=true]{background:#ffd45e;color:#7a5718}
+.desc{position:fixed;right:8px;top:8px;z-index:2;max-width:min(330px,40%);box-sizing:border-box;font:800 12px/1.4 "Zen Maru Gothic";color:#3f6da0;background:#ffffffe0;border-radius:10px;padding:6px 10px;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="desc" id="desc"></div>
+<div class="bar" id="tabs"></div>
+<script>
+'use strict';
+// 本編の 画面に 出る 文字（スコア・曲名・問題・歌詞・判定・せいかい！）を、フォントと かざりの 組み合わせで くらべる。
+// ボタンの 元素記号（Baloo 2 ゼリー）は そのまま。
+const COL=['#f57ab4','#44bded','#8cc94d','#f4bd42'],LIGHT=['#ffd0ee','#c5faff','#e7ffac','#fff0b1'];
+// 各案：jp＝日本語の フォント、num＝数字・英字、deco＝かざりかた
+const PATS=[
+ {name:'いま',jp:'900 {px}px "Zen Maru Gothic"',num:'800 {px}px Outfit,"Zen Maru Gothic"',deco:'flat',desc:'いまの 本編（Zen Maru Gothic・ふちなし）。くらべる ための 基準。'},
+ {name:'A ポップ',jp:'400 {px}px "Mochiy Pop One"',num:'800 {px}px "Baloo 2"',deco:'pop',desc:'Mochiy Pop One（ぽってり 太い まる文字）＋ 白い 太ふち＋紺ふち＋下に かげ。いちばん 子ども向けアニメっぽい。'},
+ {name:'B ゼリー',jp:'900 {px}px "M PLUS Rounded 1c"',num:'800 {px}px "Baloo 2"',deco:'jelly',desc:'丸ゴシック極太＋ボタンの 記号と おなじ ゼリー（上が 白い グラデ＋つや）。画面ぜんたいが そろう。'},
+ {name:'C どーん',jp:'400 {px}px "Dela Gothic One"',num:'400 {px}px "Dela Gothic One"',deco:'comic',desc:'Dela Gothic One（かくばった 極太）。少し ななめ＋ずらした 色かげで マンガの 効果文字ふう。いきおい 重視。'},
+ {name:'D ぷっくり',jp:'400 {px}px "Potta One"',num:'800 {px}px "Baloo 2"',deco:'puffy',desc:'Potta One（ふでで かいた ぷっくり 文字）＋ 色の ふち 2重。てがき感と 元気さ。'},
+ {name:'E ゆめかわ',jp:'400 {px}px "Hachi Maru Pop"',num:'800 {px}px "Baloo 2"',deco:'dream',desc:'Hachi Maru Pop（まるっこい 手書き）＋ パステルの にじ グラデ。かわいさ 全開。小さい 字は すこし 読みにくい。'},
+ {name:'F ロック',jp:'400 {px}px "RocknRoll One"',num:'400 {px}px "RocknRoll One"',deco:'rock',desc:'RocknRoll One（太くて 丸みの ある ゴシック）＋ 3Dの 厚み。ラップバトルの ノリ。'},
+];
+let pat=1;
+const cv=document.getElementById('cv'),g=cv.getContext('2d');let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR)}
+addEventListener('resize',resize);resize();
+const img=s=>{const i=new Image();i.src=s;return i};
+const bg=img('assets/toon/classroom.png'),hand=img('assets/toon/tap-button.png'),blue=img('assets/toon/cosmii-blue.png'),green=img('assets/toon/cosmii-green.png');
+const isNum=t=>/^[\x20-\x7e]+$/.test(t);
+// 文字を かく：kind＝big（せいかい！ など）/ mid（判定）/ ui（スコア・問題）
+function T(t,x,y,px,fill,kind='ui',align='center'){
+ const p=PATS[pat],font=(isNum(t)?p.num:p.jp).replace('{px}',Math.round(px));
+ g.save();g.font=font;g.textAlign=align;g.textBaseline='middle';g.lineJoin='round';g.miterLimit=2;g.translate(x,y);
+ const small=kind==='ui';
+ switch(p.deco){
+  case 'flat':g.fillStyle=fill;g.fillText(t,0,0);break;
+  case 'pop':
+   if(!small){g.lineWidth=px*.42;g.strokeStyle='#4665a955';g.strokeText(t,0,px*.1)}
+   g.lineWidth=px*(small?.26:.38);g.strokeStyle='#fff';g.strokeText(t,0,0);
+   if(!small){g.lineWidth=px*.16;g.strokeStyle='#4665a9';g.strokeText(t,0,0)}
+   g.fillStyle=fill;g.fillText(t,0,0);break;
+  case 'jelly':{
+   if(small){g.lineWidth=px*.3;g.strokeStyle='#fff';g.strokeText(t,0,0);const gr=g.createLinearGradient(0,-px*.5,0,px*.5);gr.addColorStop(0,mix(fill,'#ffffff',.35));gr.addColorStop(1,fill);g.fillStyle=gr;g.fillText(t,0,0);break}
+   g.lineWidth=px*.24;g.strokeStyle='#4665a9';g.strokeText(t,0,0);
+   const gr=g.createLinearGradient(0,-px*.5,0,px*.5);gr.addColorStop(0,'#fff');gr.addColorStop(.5,mix(fill,'#ffffff',.45));gr.addColorStop(1,fill);g.fillStyle=gr;g.fillText(t,0,0);
+   if(!small){const w=g.measureText(t).width,ox=align==='left'?0:align==='right'?-w:-w/2;g.globalAlpha=.75;g.fillStyle='#fff';g.beginPath();g.ellipse(ox+px*.35,-px*.25,px*.13,px*.06,-.4,0,7);g.fill()}
+   break}
+  case 'comic':
+   if(!small)g.rotate(-.06);
+   g.lineWidth=px*(small?.22:.3);g.strokeStyle='#4665a9';g.strokeText(t,px*.07,px*.09);g.fillStyle='#4665a9';g.fillText(t,px*.07,px*.09);
+   g.strokeStyle='#fff';g.lineWidth=px*(small?.18:.24);g.strokeText(t,0,0);g.fillStyle=fill;g.fillText(t,0,0);break;
+  case 'puffy':
+   g.lineWidth=px*(small?.28:.4);g.strokeStyle='#4665a9';g.strokeText(t,0,0);
+   g.lineWidth=px*(small?.14:.22);g.strokeStyle=small?'#fff':mix(fill,'#ffffff',.6);g.strokeText(t,0,0);
+   g.fillStyle=fill;g.fillText(t,0,0);break;
+  case 'dream':{
+   g.lineWidth=px*(small?.24:.34);g.strokeStyle='#fff';g.shadowColor='#c58bff99';g.shadowBlur=px*.25;g.strokeText(t,0,0);g.shadowBlur=0;
+   const w=g.measureText(t).width,ox=align==='left'?0:align==='right'?-w:-w/2,gr=g.createLinearGradient(ox,0,ox+w,0);
+   ['#ff7eb6','#ffb86b','#7fd3ff','#b48bff'].forEach((c,i)=>gr.addColorStop(i/3,small?mix(c,fill,.6):c));g.fillStyle=gr;g.fillText(t,0,0);break}
+  case 'rock':{
+   if(small){g.fillStyle='#4665a9';g.fillText(t,px*.05,px*.08);g.lineWidth=px*.26;g.strokeStyle='#fff';g.strokeText(t,0,0);g.fillStyle=fill;g.fillText(t,0,0);break}
+   const d=Math.max(2,px*(small?.06:.1));g.fillStyle='#4665a9';g.lineWidth=px*.18;g.strokeStyle='#4665a9';
+   for(let i=d;i>0;i-=1){g.strokeText(t,i*.6,i);g.fillText(t,i*.6,i)}
+   g.lineWidth=px*.16;g.strokeStyle='#4665a9';g.strokeText(t,0,0);g.fillStyle=fill;g.fillText(t,0,0);
+   g.globalAlpha=.6;g.lineWidth=px*.04;g.strokeStyle='#fff';g.strokeText(t,0,-px*.02);break}
+ }
+ g.restore();
+}
+function mix(a,b,k){const h=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),A=h(a),B=h(b);return'#'+A.map((v,i)=>Math.round(v+(B[i]-v)*k).toString(16).padStart(2,'0')).join('')}
+// ボタンの 元素記号（本編の ゼリーと おなじ）
+function sym(x,y,s,l,label){const px=Math.round(s*(label.length>1?1.02:1.22));g.save();g.translate(x,y-s*.42);g.font=`800 ${px}px "Baloo 2"`;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+ g.lineWidth=px*.22;g.strokeStyle='#4665a9';g.strokeText(label,0,0);const gr=g.createLinearGradient(0,-px*.5,0,px*.5);gr.addColorStop(0,'#fff');gr.addColorStop(.45,LIGHT[l]);gr.addColorStop(1,COL[l]);g.fillStyle=gr;g.fillText(label,0,0);g.restore()}
+function cover(im,x,y,w,h){if(im.complete&&im.naturalWidth)g.drawImage(im,x,y,w,h)}
+function frame(){
+ const now=performance.now()/1000;g.setTransform(DPR,0,0,DPR,0,0);g.clearRect(0,0,W,H);
+ if(bg.complete&&bg.naturalWidth){const r=Math.max(W/bg.naturalWidth,H/bg.naturalHeight),w=bg.naturalWidth*r,h=bg.naturalHeight*r;g.drawImage(bg,(W-w)/2,(H-h)/2,w,h)}
+ const bar=46,HH=H-bar,big=Math.min(W,HH);
+ // キャラ
+ const kh=Math.min(HH*.55,W*.3);cover(blue,W*.2-kh*.45,HH*.9-kh,kh*.9,kh);cover(green,W*.75-kh*.45,HH*.9-kh,kh*.9,kh);
+ // 上：スコア・曲名
+ const fs=Math.max(13,Math.min(20,W*.02));
+ T('スコア 12,800',W*.08,HH*.06,fs*1.05,'#4776b8','ui','left');T('コンボ 24',W*.08,HH*.06+fs*1.5,fs*1.05,'#ff7eb6','ui','left');
+ T('元素サイファー',W/2,HH*.07,fs*1.3,'#4776b8','ui');
+ // 問題の ふきだし
+ const qw=Math.min(W*.5,560),qx=W*.62-qw/2,qy=HH*.2;g.fillStyle='#fff4cf';g.strokeStyle='#527bc2';g.lineWidth=4;g.beginPath();g.roundRect(qx,qy,qw,fs*2.6,8);g.fill();g.stroke();
+ T('コスミー / YOUR TURN',qx+8,qy-fs*.55,fs*.7,'#8cc94d','ui','left');
+ T('ヘリウムの 記号は？ 4択で 返そう！',qx+qw/2,qy+fs*1.3,fs*1.1,'#4776b8','ui');
+ // 判定（ボタンの 上）
+ const s=Math.min(W*.1,HH*.17,104),sy=HH-s*.85;
+ const pj=1+.15*Math.max(0,Math.sin(now*3)*1);T('ぴったり！',W*.3,sy-s*1.7,s*.42*pj,'#ffe066','mid');T('いいね！',W*.52,sy-s*1.7,s*.36,'#7fd3ff','mid');
+ // まんなか：せいかい！
+ T('せいかい！',W*.42,HH*.45,big*.11,'#ffe066','big');T('おしい！',W*.75,HH*.47,big*.075,'#ff8ec4','big');
+ // ボタン
+ const syms=['He','Ne','F','Be'];
+ for(let l=0;l<4;l++){const x=W/4*(l+.5);g.fillStyle=COL[l];g.beginPath();g.roundRect(x-s*.47,sy-s*.46,s*.94,s*.99,s*.19);g.fill();if(hand.complete&&hand.naturalWidth)g.drawImage(hand,x-s*.43,sy-s*.47,s*.86,s*.86);sym(x,sy,s,l,syms[l])}
+ requestAnimationFrame(frame);
+}
+const tabs=document.getElementById('tabs'),desc=document.getElementById('desc');
+function render(){tabs.innerHTML=PATS.map((p,i)=>`<button class="tab" data-i="${i}" aria-pressed="${i===pat}">${p.name}</button>`).join('');desc.textContent=PATS[pat].desc}
+tabs.onclick=e=>{const b=e.target.closest('.tab');if(b){pat=+b.dataset.i;render()}};
+addEventListener('keydown',e=>{if(e.key==='ArrowRight'){pat=(pat+1)%PATS.length;render()}if(e.key==='ArrowLeft'){pat=(pat+PATS.length-1)%PATS.length;render()}});
+render();
+const SAMPLE='スコア元素サイファーコスミーヘリウムの記号は？4択で返そう！ぴったりいいねせいかいおしい0123456789,YOURTN/';
+Promise.all(['900 20px "Zen Maru Gothic"','800 20px "Baloo 2"','400 20px "Mochiy Pop One"','400 20px "Dela Gothic One"','400 20px "Potta One"','400 20px "Hachi Maru Pop"','400 20px "RocknRoll One"','900 20px "M PLUS Rounded 1c"'].map(f=>document.fonts.load(f,SAMPLE).catch(()=>{}))).finally(()=>requestAnimationFrame(frame));
+</script>
+</body>
+</html>

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>分子を つくれ！ ラボ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Mochiy+Pop+One&family=Zen+Maru+Gothic:wght@900&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#cfeefa;font-family:"Baloo 2","Mochiy Pop One",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.bar{position:fixed;left:6px;top:6px;display:flex;gap:6px;z-index:2;flex-wrap:wrap;max-width:60%}
+.tab{border:0;border-radius:12px;background:#f5fcffee;color:#4f76aa;font:400 12px "Mochiy Pop One";padding:6px 10px;min-height:38px;box-shadow:0 3px #7fb4dd55}
+.tab[aria-pressed=true]{background:#ffd45e;color:#7a5718}
+#start{position:fixed;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#bfe9faee;color:#3f6da0;font:400 15px/1.6 "Mochiy Pop One";text-align:center;padding:16px;box-sizing:border-box}
+#start b{font:400 clamp(26px,5vw,44px) "Mochiy Pop One";color:#ffcf49;-webkit-text-stroke:.14em #fff;paint-order:stroke fill;filter:drop-shadow(2px 0 0 #4665a9) drop-shadow(-2px 0 0 #4665a9) drop-shadow(0 2px 0 #4665a9) drop-shadow(0 -2px 0 #4665a9)}
+#start .go{margin-top:6px;border:0;border-radius:16px;background:#ffd45e;color:#7a5718;font:400 18px "Mochiy Pop One";padding:12px 26px;box-shadow:0 5px #d9a93a}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="bar" id="tabs"></div>
+<div id="start"><b>分子を つくれ！</b><div>おだいの 分子に なるように、<br>白い 線が 来たら 元素の ボタンを おそう。<br>（キーボードは D F J K）</div><button class="go">タップで スタート</button></div>
+<script src="assets/element-facts.js"></script>
+<script>
+'use strict';
+// 2（化学式を くみたてる）を じくに、1（元素が なにか）を 演出で 入れる 試作。
+//  白い 線＝タイミングだけ。どの 元素を おすかは 自分で 考える。そろうと 分子が できて、身近な ものと ひとことが 出る。
+//  ヒントの 出しかたを タブで くらべる：A 記号あり → B 化学式だけ → C 名前だけ（だんだん ヒントを へらす 想定）
+const MODES=[
+ {name:'A 記号ヒント',desc:'おだい＝名前＋化学式、わくに うすく 記号。まずは 形を 知る。'},
+ {name:'B 化学式だけ',desc:'おだい＝化学式だけ（H₂O など）。式を 読んで 元素を えらぶ。'},
+ {name:'C 名前だけ',desc:'おだい＝「水」など 名前だけ。式を 思い出して くみたてる。'},
+];
+let modeI=0;
+// 分子（いまの 10元素で つくれる もの）。ang＝まわりの 原子の 向き（度）、まん中は c
+const MOLS=[
+ {n:'ヘリウム',icon:'🎈',p:[['He',1]],fact:'ヘリウムは 1つで ふわふわ。風船が うかぶ。',ang:[]},
+ {n:'水素',icon:'⚡',p:[['H',2]],fact:'水素は 2つ くっついて H₂。燃えると 水に なる。燃料電池車の 燃料。',ang:[180,0]},
+ {n:'酸素',icon:'🫁',p:[['O',2]],fact:'空気の 約2割。息を すると 体に とりこむ。',ang:[180,0]},
+ {n:'水',icon:'💧',p:[['H',2],['O',1]],c:'O',fact:'水素が 燃える（酸素と むすびつく）と 水に なる。H 2つ＋O 1つ。',ang:[215,325]},
+ {n:'二酸化炭素',icon:'🥤',p:[['C',1],['O',2]],c:'C',fact:'息を はくと 出る。炭酸ジュースの あわ。植物は これで 光合成。',ang:[180,0]},
+ {n:'窒素',icon:'🥔',p:[['N',2]],fact:'空気の 約8割。ポテトチップスの 袋にも 入って しけるのを ふせぐ。',ang:[180,0]},
+ {n:'メタン',icon:'🔥',p:[['C',1],['H',4]],c:'C',fact:'都市ガスの おもな 成分。燃やして お湯を わかす。',ang:[45,135,225,315]},
+ {n:'アンモニア',icon:'🌱',p:[['N',1],['H',3]],c:'N',fact:'つんと くさい におい。畑の 肥料の 原料に なる。',ang:[90,210,330]},
+];
+const NAMES={H:'水素',He:'ヘリウム',Li:'リチウム',Be:'ベリリウム',B:'ホウ素',C:'炭素',N:'窒素',O:'酸素',F:'フッ素',Ne:'ネオン'};
+const ATOM={H:'#ffffff',He:'#ffd45e',C:'#5b5f73',N:'#5aa0ff',O:'#ff6b6b',Ne:'#ff9a3d',F:'#8cc94d',Li:'#c58bff'};
+const POOL=['H','O','C','N','He','Ne','F','Li'];
+const COL=['#f57ab4','#44bded','#8cc94d','#f4bd42'],LIGHT=['#ffd0ee','#c5faff','#e7ffac','#fff0b1'];
+const BPM=108,BEAT=60/BPM,INTRO=4,OUTRO=5,LEAD=1.5,WIN=.16;
+const atomsOf=m=>m.p.flatMap(([s,k])=>Array(k).fill(s));
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const SUB='₀₁₂₃₄₅₆₇₈₉',fstr=m=>m.p.map(([s,k])=>s+(k>1?SUB[k]:'')).join('');
+
+const cv=document.getElementById('cv'),g=cv.getContext('2d');let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR)}
+addEventListener('resize',resize);resize();
+const img=s=>{const i=new Image();i.src=s;return i};
+const bg=img('assets/toon/classroom.png'),hand=img('assets/toon/tap-button.png');
+
+// ---- 文字（本編と おなじ A ポップ）
+function T(t,x,y,px,fill,big=false,align='center'){
+ t=String(t);g.save();g.font=/^[\x20-\x7e]*$/.test(t)?`800 ${px}px "Baloo 2"`:`400 ${px}px "Mochiy Pop One","Baloo 2"`;
+ g.textAlign=align;g.textBaseline='middle';g.lineJoin='round';g.miterLimit=2;
+ if(big){g.lineWidth=px*.42;g.strokeStyle='#4665a955';g.strokeText(t,x,y+px*.1);g.lineWidth=px*.38;g.strokeStyle='#fff';g.strokeText(t,x,y);g.lineWidth=px*.16;g.strokeStyle='#4665a9';g.strokeText(t,x,y)}
+ else{g.lineWidth=Math.max(3,px*.26);g.strokeStyle='#fff';g.strokeText(t,x,y)}
+ g.fillStyle=fill;g.fillText(t,x,y);g.restore();
+}
+// 化学式：記号は 大きく、数字は 小さく 下に（H₂O）
+function fparts(m,px){const parts=[];let w=0;g.save();
+ for(const [s,k] of m.p){g.font=`800 ${px}px "Baloo 2"`;const a=g.measureText(s).width+px*.08;parts.push([s,px,0,a]);w+=a;if(k>1){g.font=`800 ${px*.58}px "Baloo 2"`;const b=g.measureText(k).width+px*.06;parts.push([String(k),px*.58,px*.3,b]);w+=b}}
+ g.restore();return{parts,w}}
+// x は 左はし（align='left'）か まん中
+function formula(m,x,y,px,fill='#4776b8',big=true,align='center'){
+ const {parts,w}=fparts(m,px);let cx=align==='left'?x:x-w/2;
+ for(const [t,p,dy,a] of parts){T(t,cx+a/2,y+dy,p,fill,big&&dy===0);cx+=a}return w;
+}
+function tw(t,px){g.save();g.font=`400 ${px}px "Mochiy Pop One","Baloo 2"`;const w=g.measureText(t).width;g.restore();return w}
+function ball(x,y,sym,r,a=1){g.save();g.globalAlpha*=a;const gr=g.createRadialGradient(x-r*.35,y-r*.4,r*.1,x,y,r);gr.addColorStop(0,'#fff');gr.addColorStop(1,ATOM[sym]||'#ccc');
+ g.fillStyle=gr;g.strokeStyle='#4665a9';g.lineWidth=Math.max(2,r*.1);g.beginPath();g.arc(x,y,r,0,7);g.fill();g.stroke();
+ g.font=`800 ${Math.round(r*(sym.length>1?.85:1.05))}px "Baloo 2"`;g.textAlign='center';g.textBaseline='middle';g.fillStyle=sym==='C'?'#fff':'#3f5f99';g.fillText(sym,x,y+r*.06);g.restore()}
+// 分子の 模型（まん中の 原子の まわりに ならべる）
+function model(m,x,y,R,k=1){
+ const at=atomsOf(m);if(at.length===1){ball(x,y,at[0],R*k);return}
+ const center=m.c,others=center?at.filter((s,i)=>!(s===center&&i===at.indexOf(center))):at;
+ const pos=others.map((s,i)=>{const a=m.ang[i]*Math.PI/180,d=R*(center?1.35:.75)*k;return[s,x+Math.cos(a)*d,y+Math.sin(a)*d]});
+ g.strokeStyle='#4665a9';g.lineWidth=R*.22;if(center)for(const [,px,py] of pos){g.beginPath();g.moveTo(x,y);g.lineTo(px,py);g.stroke()}
+ for(const [s,px,py] of pos.filter(p=>p[2]<y))ball(px,py,s,R*(s==='H'?.7:1)*k);
+ if(center)ball(x,y,center,R*k);
+ for(const [s,px,py] of pos.filter(p=>p[2]>=y))ball(px,py,s,R*(s==='H'?.7:1)*k);
+}
+
+// ---- 音
+let ac=null,t0=0,nextBeat=0;
+function A(){if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac}
+function tone(f,d,type='sine',v=.2,f2=null,at=null){const a=A(),t=at??a.currentTime,o=a.createOscillator(),gn=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+ gn.gain.setValueAtTime(v,t);gn.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(gn).connect(a.destination);o.start(t);o.stop(t+d+.02)}
+function hat(at,v=.05){const a=A(),n=a.createBufferSource(),b=a.createBuffer(1,Math.round(a.sampleRate*.04),a.sampleRate),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=(Math.random()*2-1)*(1-i/c.length);
+ n.buffer=b;const f=a.createBiquadFilter();f.type='highpass';f.frequency.value=6000;const gn=a.createGain();gn.gain.value=v;n.connect(f).connect(gn).connect(a.destination);n.start(at)}
+function schedule(){const ahead=ac.currentTime+.2;while(t0+nextBeat*BEAT/2<ahead){const at=t0+nextBeat*BEAT/2;if(nextBeat%2===0)tone(nextBeat%8===0?120:100,.16,'sine',.45,45,at);hat(at,nextBeat%2?.05:.03);nextBeat++}}
+function buzz(ms){try{navigator.vibrate&&navigator.vibrate(ms)}catch(e){}}
+
+// ---- ラウンド
+let rounds=[],made=0,tries=0;
+function build(){rounds=[];let b=2;
+ for(const m of [...MOLS,...shuffle(MOLS.slice(1))]){const at=atomsOf(m),need=[...new Set(at)],lanes=shuffle([...need,...shuffle(POOL.filter(s=>!need.includes(s))).slice(0,4-need.length)]);
+  const r={m,b0:b,lanes,slots:at.map(s=>({s,fill:false,t:0})),notes:at.map((_,i)=>({b:b+INTRO+i,done:false})),end:b+INTRO+at.length,state:'play',toast:null};
+  rounds.push(r);b=r.end+OUTRO}
+}
+const bt=b=>t0+b*BEAT,song=()=>ac?ac.currentTime-t0:-9;
+const tapAt=[-9,-9,-9,-9];let judge=null,shake=0;
+function press(l){
+ const now=performance.now();tapAt[l]=now;tone(700+l*60,.09,'sine',.18,300);buzz(8);
+ if(!ac||!started)return;const st=ac.currentTime;let best=null,br=null;
+ for(const r of rounds)for(const n of r.notes)if(!n.done&&Math.abs(bt(n.b)-st)<WIN&&(!best||Math.abs(bt(n.b)-st)<Math.abs(bt(best.b)-st))){best=n;br=r}
+ if(!best)return;best.done=true;const sym=br.lanes[l],slot=br.slots.find(s=>!s.fill&&s.s===sym),e=Math.abs(bt(best.b)-st);
+ if(slot){slot.fill=true;slot.t=now;judge={text:e<.06?'ぴったり！':'いいね！',color:e<.06?'#ffe066':'#7fd3ff',t:now};
+  const f=ELEMENT_FACTS[sym];br.toast={text:`${f?f.icon+' ':''}${sym} ${NAMES[sym]||''}`,t:now,l};tone(880+br.slots.filter(s=>s.fill).length*110,.12,'triangle',.12)}
+ else{const need=br.slots.some(s=>s.s===sym);br.toast={text:need?`${sym}は もう たりてるよ`:`${sym}（${NAMES[sym]}）は 入ってないよ`,t:now,l,ng:true};judge={text:'おしい',color:'#c58bff',t:now};shake=6;tone(220,.18,'triangle',.12,160)}
+}
+function update(){
+ const st=ac.currentTime;
+ for(const r of rounds){
+  for(const n of r.notes)if(!n.done&&st-bt(n.b)>WIN){n.done=true;judge={text:'ミス',color:'#c58bff',t:performance.now()}}
+  if(r.state==='play'&&st>bt(r.end)-.5*BEAT+WIN){tries++;if(r.slots.every(s=>s.fill)){r.state='ok';made++;r.at=performance.now();tone(1047,.18,'sine',.18);tone(1319,.3,'sine',.16,null,ac.currentTime+.12);tone(1568,.4,'sine',.14,null,ac.currentTime+.24);buzz(25)}
+   else{r.state='ng';r.at=performance.now();tone(330,.2,'triangle',.12);tone(262,.3,'triangle',.12,null,ac.currentTime+.15)}}
+ }
+ if(st>bt(rounds[rounds.length-1].end+OUTRO)){build();t0=ac.currentTime+.3-0*BEAT;nextBeat=0;made=0;tries=0}
+}
+
+// ---- 入力
+let started=false;const startEl=document.getElementById('start');
+function begin(){A();build();t0=ac.currentTime+.4;nextBeat=0;started=true;startEl.style.display='none'}
+startEl.addEventListener('pointerdown',e=>{e.preventDefault();begin()});
+cv.addEventListener('pointerdown',e=>{e.preventDefault();press(Math.min(3,Math.floor(e.clientX/(W/4))))});
+addEventListener('keydown',e=>{const l='dfjk'.indexOf(e.key.toLowerCase());if(l<0||e.repeat)return;if(!started)begin();press(l)});
+
+// ---- 描画
+function squish(l){const k=(performance.now()-tapAt[l])/1000;if(k>=.4)return[1,1];if(k<.05)return[1.18,.78];const e=k/.4,w=.22*Math.exp(-e*5)*Math.cos(e*14);return[1+w,1-w]}
+function frame(){
+ const now=performance.now();g.setTransform(DPR,0,0,DPR,0,0);g.clearRect(0,0,W,H);
+ g.save();if(shake>.3){g.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.85}
+ if(bg.complete&&bg.naturalWidth){const r=Math.max(W/bg.naturalWidth,H/bg.naturalHeight),w=bg.naturalWidth*r,h=bg.naturalHeight*r;g.drawImage(bg,(W-w)/2,(H-h)/2,w,h)}
+ g.fillStyle='#ffffff3a';g.fillRect(0,0,W,H);
+ const s=Math.min(W*.1,H*.17,104),sy=H-s*.85,jy=sy-s*1.05,big=Math.min(W,H);
+ if(started){schedule();update()}
+ const st=song(),beatNow=st/BEAT;
+ const r=started?rounds.find(r=>beatNow<r.end+OUTRO)||rounds[0]:{m:MOLS[3],lanes:['H','O','C','N'],slots:atomsOf(MOLS[3]).map(s=>({s,fill:false})),notes:[],b0:0,end:7,state:'play'};
+ const lanes=r.lanes;
+ // スコア
+ T(`できた ${made} / ${tries}`,W-12,22,Math.max(14,big*.045),'#4776b8',false,'right');
+ // おだい
+ const m=r.m,mode=modeI,showCard=r.state!=='play'&&now-r.at>350;
+ if(!showCard){
+  const qy=H*.15,qw=Math.min(W*.62,560),qh=big*.15;g.fillStyle='#fff4cf';g.strokeStyle='#527bc2';g.lineWidth=4;g.beginPath();g.roundRect(W/2-qw/2,qy-qh/2,qw,qh,10);g.fill();g.stroke();
+  const fs=Math.round(qh*.42);
+  if(mode===0){const t1=`${m.n}（`,t2='）を つくれ！',fp=fs*1.15,a=tw(t1,fs),b=fparts(m,fp).w,c=tw(t2,fs);let x=W/2-(a+b+c)/2;
+   T(t1,x,qy,fs,'#4776b8',false,'left');x+=a;formula(m,x,qy,fp,'#ff7eb6',true,'left');x+=b;T(t2,x,qy,fs,'#4776b8',false,'left')}
+  else if(mode===1){const t2=' を つくれ！',fp=fs*1.3,b=fparts(m,fp).w,c=tw(t2,fs);let x=W/2-(b+c)/2;formula(m,x,qy,fp,'#ff7eb6',true,'left');T(t2,x+b,qy,fs,'#4776b8',false,'left')}
+  else{T(`${m.icon} ${m.n} を つくれ！`,W/2,qy,fs,'#4776b8')}
+  // わく（原子の 数だけ）
+  const n=r.slots.length,R=Math.min(big*.065,W*.6/n/2.6),gap=R*2.5,x0=W/2-gap*(n-1)/2,yy=H*.36;
+  r.slots.forEach((sl,i)=>{const x=x0+i*gap;
+   if(sl.fill){const k=Math.min(1,(now-sl.t)/180);ball(x,yy,sl.s,R*(1.3-.3*k))}
+   else{g.save();g.setLineDash([6,6]);g.strokeStyle='#4665a9aa';g.lineWidth=3;g.fillStyle='#ffffff99';g.beginPath();g.arc(x,yy,R,0,7);g.fill();g.stroke();g.restore();
+    if(mode===0)T(sl.s,x,yy,R*.9,'#9db7d8');
+    if(r.state==='ng')ball(x,yy,sl.s,R,.45)}});
+ }else{
+  // できた！カード（2＋1：分子の 模型・身近な もの・ひとこと）
+  const k=Math.min(1,(now-r.at-350)/300),sc=1+.15*Math.exp(-k*6)*Math.cos(k*12),cw=Math.min(W*.62,600),ch=big*.56,cx=W/2,cy=H*.44;
+  g.save();g.translate(cx,cy);g.scale(sc,sc);g.fillStyle=r.state==='ok'?'#fffdf2':'#f4f1fa';g.strokeStyle=r.state==='ok'?'#7bd23a':'#9a8cc0';g.lineWidth=5;g.beginPath();g.roundRect(-cw/2,-ch/2,cw,ch,18);g.fill();g.stroke();
+  T(r.state==='ok'?'できた！':'こたえ',-cw/2+14,-ch/2+ch*.12,ch*.09,r.state==='ok'?'#5cb82a':'#8c73b3',false,'left');
+  model(m,-cw*.28,-ch*.02,ch*.11);
+  g.font=`${Math.round(ch*.2)}px sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(m.icon,cw*.06,-ch*.1);
+  formula(m,cw*.3,-ch*.2,ch*.16,'#ff7eb6');T(m.n,cw*.3,-ch*.02,ch*.11,'#4776b8',true);
+  // ひとこと（2行まで 折りかえし）
+  const fs=Math.max(12,ch*.065);g.font=`400 ${fs}px "Mochiy Pop One"`;const lines=[];let line='';for(const c of m.fact){if(g.measureText(line+c).width>cw-40&&line){lines.push(line);line=''}line+=c}lines.push(line);
+  lines.slice(0,3).forEach((L,i)=>T(L,0,ch*.22+i*fs*1.5,fs,'#4776b8'));
+  g.restore();
+ }
+ // 白い 線（タイミング）
+ g.strokeStyle='#ffffffcc';g.lineWidth=3;g.setLineDash([10,8]);g.beginPath();g.moveTo(0,jy);g.lineTo(W,jy);g.stroke();g.setLineDash([]);
+ if(started)for(const rr of rounds)for(const n of rr.notes){if(n.done)continue;const dt=bt(n.b)-ac.currentTime;if(dt>LEAD||dt<-WIN)continue;const y=jy-dt/LEAD*(jy-H*.5);
+  g.save();g.globalAlpha=Math.min(1,(LEAD-dt)/.3);g.fillStyle='#fff';g.strokeStyle='#4665a9';g.lineWidth=3;g.shadowColor='#fff';g.shadowBlur=12;g.beginPath();g.roundRect(W*.04,y-7,W*.92,14,7);g.fill();g.shadowBlur=0;g.stroke();g.restore()}
+ // ボタン＋元素記号（本編と おなじ ゼリー）
+ for(let l=0;l<4;l++){const x=W/4*(l+.5),[qx,qy]=squish(l),sym=lanes[l];
+  g.save();g.translate(x,sy+s*.5);g.scale(qx,qy);g.translate(0,-s*.5);g.fillStyle=COL[l];g.beginPath();g.roundRect(-s*.47,-s*.46,s*.94,s*.99,s*.19);g.fill();if(hand.complete&&hand.naturalWidth)g.drawImage(hand,-s*.43,-s*.47,s*.86,s*.86);g.restore();
+  const px=Math.round(s*(sym.length>1?1.02:1.22));g.save();g.translate(x,sy-s*.42);g.font=`800 ${px}px "Baloo 2"`;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+  g.lineWidth=px*.22;g.strokeStyle='#4665a9';g.strokeText(sym,0,0);const gr=g.createLinearGradient(0,-px*.5,0,px*.5);gr.addColorStop(0,'#fff');gr.addColorStop(.45,LIGHT[l]);gr.addColorStop(1,COL[l]);g.fillStyle=gr;g.fillText(sym,0,0);g.restore();
+  T(NAMES[sym]||'',x+s*.62,sy+s*.05,Math.max(11,s*.17),'#4776b8',false,'left');
+ }
+ // 元素の ひとこと（おした ボタンの 上）
+ if(r.toast){const k=(now-r.toast.t)/900;if(k<1){g.save();g.globalAlpha=1-Math.max(0,k-.7)/.3;T(r.toast.text,W/4*(r.toast.l+.5),jy-s*.55-k*16,Math.max(13,s*.24),r.toast.ng?'#c58bff':'#4776b8',false);g.restore()}}
+ if(judge&&!showCard){const k=(now-judge.t)/550;if(k<1){g.save();g.globalAlpha=1-Math.max(0,k-.6)/.4;T(judge.text,W/2,H*.5-k*14,Math.round(big*.07*(1+.25*Math.max(0,1-k*6))),judge.color,true);g.restore()}}
+ g.restore();
+ requestAnimationFrame(frame);
+}
+// UI
+const tabs=document.getElementById('tabs');
+function render(){tabs.innerHTML=MODES.map((p,i)=>`<button class="tab" data-i="${i}" aria-pressed="${i===modeI}" title="${p.desc}">${p.name}</button>`).join('')}
+tabs.onpointerdown=e=>{e.stopPropagation()};tabs.onclick=e=>{const b=e.target.closest('.tab');if(b){modeI=+b.dataset.i;render()}};
+render();
+Promise.all(['800 40px "Baloo 2"','400 40px "Mochiy Pop One"'].map(f=>document.fonts.load(f,'分子をつくれ水素酸素窒素炭素二酸化メタンアンモニアヘリウムできたこたえぴったりいいねおしいミス入ってないよもうたりてる空気の約割息燃都市ガス').catch(()=>{}))).finally(()=>requestAnimationFrame(frame));
+</script>
+</body>
+</html>

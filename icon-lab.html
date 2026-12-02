@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>元素と イラスト ラボ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Mochiy+Pop+One&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#cfeefa;user-select:none;-webkit-user-select:none;touch-action:none}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.bar{position:fixed;left:6px;top:6px;display:flex;gap:5px;z-index:2;flex-wrap:wrap}
+.tab{border:0;border-radius:12px;background:#f5fcffee;color:#4f76aa;font:400 12px "Mochiy Pop One";padding:6px 10px;min-height:38px;box-shadow:0 3px #7fb4dd55}
+.tab[aria-pressed=true]{background:#ffd45e;color:#7a5718}
+/* スマホ たて持ちでも 横画面に（本編と おなじ 考えかた） */
+html.rot body{position:fixed;left:0;top:0;width:100vh;height:100vw;transform-origin:0 0;transform:translateX(100vw) rotate(90deg)}
+html.rot #cv{position:absolute}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="bar" id="tabs"></div>
+<script src="assets/element-icons.js"></script>
+<script>
+'use strict';
+// 文字を 読まなくても、元素記号と イラストが 直感で むすびつく 見せかた を くらべる。
+//  おだい＝イラストだけ（相手の 上に 大きく）。ボタン＝記号。こたえると 記号が イラストと 合体する。
+//  A ぴたっ：記号が とんで いって イラストに シールの ように はりつく
+//  B へんしん：イラストが ぎゅっと ちぢんで、イラストの 色の 大きな 記号に 変身（記号の かたに 小さく イラスト）
+//  C ならべる：イラスト ＝ 記号（くらべる 用）
+//  ずかん：10元素の「記号つき イラスト」一覧
+const MODES=[{k:'stick',n:'A ぴたっ'},{k:'morph',n:'B へんしん'},{k:'side',n:'C ならべる'},{k:'book',n:'ずかん'}];
+let modeI=0;
+const SYMS=['H','He','Li','Be','B','C','N','O','F','Ne'];
+const DIST={H:['He','N','O','Ne'],He:['H','Ne','Be','F'],Li:['Be','B','F','He'],Be:['B','Li','He','Ne'],B:['Be','C','N','F'],C:['O','N','B','H'],N:['Ne','O','H','C'],O:['C','N','F','H'],F:['Ne','O','He','Li'],Ne:['N','He','F','H']};
+const NAMES={H:'水素',He:'ヘリウム',Li:'リチウム',Be:'ベリリウム',B:'ホウ素',C:'炭素',N:'窒素',O:'酸素',F:'フッ素',Ne:'ネオン'};
+const COL=['#f57ab4','#44bded','#8cc94d','#f4bd42'],LIGHT=['#ffd0ee','#c5faff','#e7ffac','#fff0b1'];
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const cv=document.getElementById('cv'),g=cv.getContext('2d');let W=0,H=0,DPR=1;
+const ROT=()=>matchMedia('(pointer:coarse)').matches&&innerHeight>innerWidth;
+function resize(){document.documentElement.classList.toggle('rot',ROT());DPR=Math.min(2,devicePixelRatio||1);W=ROT()?innerHeight:innerWidth;H=ROT()?innerWidth:innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR)}
+addEventListener('resize',resize);resize();
+const img=s=>{const i=new Image();i.src=s;return i};
+const bg=img('assets/toon/classroom.png'),hand=img('assets/toon/tap-button.png'),blue=img('assets/toon/cosmii-blue.png'),green=img('assets/toon/cosmii-green.png');
+let ac=null;function tone(f,d,type='sine',v=.18,f2=null,dt=0){if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();const t=ac.currentTime+dt,o=ac.createOscillator(),gn=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);gn.gain.setValueAtTime(v,t);gn.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(gn).connect(ac.destination);o.start(t);o.stop(t+d+.02)}
+// ---- もんだい
+let order=shuffle(SYMS),qi=0,q=null;
+function next(){const sym=order[qi++%order.length];q={sym,lanes:shuffle([sym,...shuffle(DIST[sym]).slice(0,3)]),t0:performance.now(),ans:null}}
+next();
+const tapAt=[-9,-9,-9,-9];
+function press(l){
+ const now=performance.now();tapAt[l]=now;tone(700+l*60,.09,'sine',.16,300);if(modeI===3||q.ans)return;
+ const ok=q.lanes[l]===q.sym;q.ans={l,ok,t:now,from:l,right:q.lanes.indexOf(q.sym)};
+ if(ok){tone(1047,.15,'sine',.16);tone(1319,.3,'sine',.14,null,.12)}else{tone(220,.2,'triangle',.12,160)}
+ setTimeout(next,ok?2200:2600);
+}
+cv.addEventListener('pointerdown',e=>{e.preventDefault();press(Math.min(3,Math.floor((ROT()?e.clientY:e.clientX)/(W/4))))});
+addEventListener('keydown',e=>{const l='dfjk'.indexOf(e.key.toLowerCase());if(l>=0&&!e.repeat)press(l)});
+// ---- かく
+const ease=t=>1-Math.pow(1-Math.max(0,Math.min(1,t)),3),back=t=>{t=Math.max(0,Math.min(1,t));return 1+2.7*Math.pow(t-1,3)+1.7*Math.pow(t-1,2)};
+function jelly(sym,x,y,px,l,a=1,fill){g.save();g.globalAlpha*=a;g.translate(x,y);g.font=`800 ${Math.round(px)}px "Baloo 2"`;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';
+ g.lineWidth=px*.22;g.strokeStyle='#4665a9';g.strokeText(sym,0,0);const gr=g.createLinearGradient(0,-px*.5,0,px*.5);gr.addColorStop(0,'#fff');gr.addColorStop(.45,fill?'#fff':LIGHT[l]);gr.addColorStop(1,fill||COL[l]);g.fillStyle=gr;g.fillText(sym,0,0);g.restore()}
+function squish(l){const k=(performance.now()-tapAt[l])/1000;if(k>=.4)return[1,1];if(k<.05)return[1.18,.78];const e=k/.4,w=.22*Math.exp(-e*5)*Math.cos(e*14);return[1+w,1-w]}
+function frame(){
+ const now=performance.now();g.setTransform(DPR,0,0,DPR,0,0);g.clearRect(0,0,W,H);
+ if(bg.complete&&bg.naturalWidth){const r=Math.max(W/bg.naturalWidth,H/bg.naturalHeight),w=bg.naturalWidth*r,h=bg.naturalHeight*r;g.drawImage(bg,(W-w)/2,(H-h)/2,w,h)}
+ const big=Math.min(W,H),mode=MODES[modeI].k;
+ if(mode==='book'){ // ずかん
+  g.fillStyle='#ffffffaa';g.fillRect(0,0,W,H);const cols=5,cw=W/cols,rh=(H-60)/2;
+  SYMS.forEach((s,i)=>{const x=cw*(i%cols+.5),y=60+rh*(Math.floor(i/cols)+.45),S=Math.min(cw*.75,rh*.72),bob=Math.sin(now/500+i)*S*.02;ElementIcons.draw(g,s,x,y+bob,S,{label:true});
+   g.save();g.font=`400 ${Math.max(11,S*.12)}px "Mochiy Pop One"`;g.textAlign='center';g.fillStyle='#4776b8';g.lineWidth=4;g.strokeStyle='#fff';g.lineJoin='round';g.strokeText(NAMES[s],x,y+S*.6);g.fillText(NAMES[s],x,y+S*.6);g.restore()});
+  requestAnimationFrame(frame);return}
+ // キャラ
+ const kh=Math.min(H*.55,W*.3);if(blue.complete)g.drawImage(blue,W*.2-kh*.45,H*.9-kh,kh*.9,kh);if(green.complete)g.drawImage(green,W*.78-kh*.45,H*.9-kh,kh*.9,kh);
+ const s=Math.min(W*.1,H*.17,104),sy=H-s*.85,S=Math.min(H*.46,W*.28),ix=W/2,iy=H*.34;
+ const A=q.ans,k=A?(now-A.t)/1000:0,okNow=A&&(A.ok||k>.45);   // まちがえても 0.45秒 あとに こたえを 見せる
+ const intro=back((now-q.t0)/350),bob=Math.sin(now/420)*S*.025;
+ // おだい（イラスト）
+ if(mode==='stick'){
+  const sp=ElementIcons.draw(g,q.sym,ix,iy+bob,S*intro);
+  if(!okNow){g.save();g.setLineDash([6,5]);g.strokeStyle='#4665a9';g.lineWidth=3;g.fillStyle='#ffffffcc';g.beginPath();g.arc(sp.x,sp.y,sp.s*.62,0,7);g.fill();g.stroke();g.restore();jelly('?',sp.x,sp.y,sp.s*.9,0,1,'#ffcf49')}
+  else{const t=(A.ok?k:k-.45)/.35,fx=W/4*(A.right+.5),fy=sy-s*.42,e=ease(t),x=fx+(sp.x-fx)*e,y=fy+(sp.y-fy)*e-Math.sin(Math.PI*Math.min(1,t))*S*.4;
+   if(t<1)jelly(q.sym,x,y,s*1.1+(sp.s*1.1-s*1.1)*e,A.right);
+   else{const p=back((t-1)/.25*1+.0),pop=1+.25*Math.exp(-(t-1)*8);ElementIcons.label(g,q.sym,sp.x,sp.y,sp.s*(q.sym.length>1?1:1.2)*pop,ElementIcons.ICONS[q.sym].neon,1+Math.exp(-(t-1)*4));
+    if(t<1.6)for(let i=0;i<10;i++){const a=i/10*6.28,r=sp.s*(.6+(t-1)*1.6);g.save();g.globalAlpha=Math.max(0,1-(t-1)/.6);g.fillStyle=i%2?'#ffe066':'#fff';g.beginPath();g.arc(sp.x+Math.cos(a)*r,sp.y+Math.sin(a)*r,3+S*.012,0,7);g.fill();g.restore()}}}
+ }else if(mode==='morph'){
+  const t=okNow?(A.ok?k:k-.45)/.5:0,c=ElementIcons.ICONS[q.sym].color;
+  if(t<=0){const sp=ElementIcons.draw(g,q.sym,ix,iy+bob,S*intro);g.save();g.setLineDash([6,5]);g.strokeStyle='#4665a9';g.lineWidth=3;g.fillStyle='#ffffffcc';g.beginPath();g.arc(sp.x,sp.y,sp.s*.62,0,7);g.fill();g.stroke();g.restore();jelly('?',sp.x,sp.y,sp.s*.9,0,1,'#ffcf49')}
+  else{const e=ease(t),sq=t<.5?1-.6*ease(t/.5):.4+.0*t;   // イラストが ちぢむ → 記号が ふくらむ
+   if(t<.5)ElementIcons.draw(g,q.sym,ix,iy,S*(1-.6*ease(t/.5)));
+   else{const p=back((t-.5)/.5),px=S*.62*p;jelly(q.sym,ix-S*.08,iy+S*.04,px,0,1,c);ElementIcons.draw(g,q.sym,ix+S*.34,iy-S*.3,S*.36*p)}}
+ }else{ // ならべる
+  ElementIcons.draw(g,q.sym,ix-S*.38,iy+bob,S*.8*intro);
+  g.save();g.font=`400 ${Math.round(S*.22)}px "Mochiy Pop One"`;g.textAlign='center';g.textBaseline='middle';g.fillStyle='#4665a9';g.fillText('＝',ix+S*.12,iy);g.restore();
+  if(okNow){const t=(A.ok?k:k-.45)/.3;jelly(q.sym,ix+S*.5,iy,S*.5*back(t),0,1,ElementIcons.ICONS[q.sym].color)}else jelly('?',ix+S*.5,iy,S*.45,0,1,'#ffcf49');
+ }
+ // ボタン＋記号
+ for(let l=0;l<4;l++){const x=W/4*(l+.5),[qx,qy]=squish(l),sym=q.lanes[l],gone=okNow&&mode==='stick'&&l===A.right;
+  g.save();g.translate(x,sy+s*.5);g.scale(qx,qy);g.translate(0,-s*.5);g.fillStyle=COL[l];g.beginPath();g.roundRect(-s*.47,-s*.46,s*.94,s*.99,s*.19);g.fill();if(hand.complete&&hand.naturalWidth)g.drawImage(hand,-s*.43,-s*.47,s*.86,s*.86);g.restore();
+  const dim=A&&l!==A.right;if(!gone)jelly(sym,x,sy-s*.42,s*(sym.length>1?1.02:1.22),l,dim?.35:1);
+  if(A&&!A.ok&&l===A.l&&k<.5){g.save();g.strokeStyle='#9a8cc0';g.lineWidth=s*.1;g.lineCap='round';const r=s*.2,mx=x+s*.6,my=sy-s;g.beginPath();g.moveTo(mx-r,my-r);g.lineTo(mx+r,my+r);g.moveTo(mx+r,my-r);g.lineTo(mx-r,my+r);g.stroke();g.restore()}
+ }
+ requestAnimationFrame(frame);
+}
+const tabs=document.getElementById('tabs');
+function render(){tabs.innerHTML=MODES.map((m,i)=>`<button class="tab" data-i="${i}" aria-pressed="${i===modeI}">${m.n}</button>`).join('')}
+tabs.addEventListener('pointerdown',e=>{e.stopPropagation();const b=e.target.closest('.tab');if(!b)return;e.preventDefault();modeI=+b.dataset.i;render();next()});
+render();
+document.fonts.load('800 40px "Baloo 2"','HHeLiBeBCNOFNe?').finally(()=>requestAnimationFrame(frame));
+</script>
+</body>
+</html>

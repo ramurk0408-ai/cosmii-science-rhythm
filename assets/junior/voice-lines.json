@@ -1,0 +1,98 @@
+[
+  {
+    "key": "spring-pair",
+    "text": "さくらが さく、はる"
+  },
+  {
+    "key": "spring-name",
+    "text": "さくらが さくのは、いつかな？"
+  },
+  {
+    "key": "summer-pair",
+    "text": "せみが なく、なつ"
+  },
+  {
+    "key": "summer-name",
+    "text": "せみが なくのは、いつかな？"
+  },
+  {
+    "key": "autumn-pair",
+    "text": "どんぐりを ひろう、あき"
+  },
+  {
+    "key": "autumn-name",
+    "text": "どんぐりを ひろうのは、いつかな？"
+  },
+  {
+    "key": "winter-pair",
+    "text": "ゆきだるまを つくる、ふゆ"
+  },
+  {
+    "key": "winter-name",
+    "text": "ゆきだるまを つくるのは、いつかな？"
+  },
+  {
+    "key": "seed-pair",
+    "text": "はじめに まくのは、たね"
+  },
+  {
+    "key": "seed-name",
+    "text": "はじめに まくのは、なにかな？"
+  },
+  {
+    "key": "sprout-pair",
+    "text": "たねから、めが でる"
+  },
+  {
+    "key": "sprout-name",
+    "text": "たねの つぎに、でるのは なにかな？"
+  },
+  {
+    "key": "leaves-pair",
+    "text": "めが そだつと、はが ふえる"
+  },
+  {
+    "key": "leaves-name",
+    "text": "めが そだつと、なにが ふえるかな？"
+  },
+  {
+    "key": "flower-pair",
+    "text": "おおきく そだつと、はなが さく"
+  },
+  {
+    "key": "flower-name",
+    "text": "おおきく そだつと、なにが さくかな？"
+  },
+  {
+    "key": "morning-pair",
+    "text": "あさ おきたら、おはよう"
+  },
+  {
+    "key": "morning-name",
+    "text": "あさ おきたら、なんて いう？"
+  },
+  {
+    "key": "meal-pair",
+    "text": "たべる まえは、いただきます"
+  },
+  {
+    "key": "meal-name",
+    "text": "たべる まえは、なんて いう？"
+  },
+  {
+    "key": "thanks-pair",
+    "text": "してもらったら、ありがとう"
+  },
+  {
+    "key": "thanks-name",
+    "text": "なにか してもらったら、なんて いう？"
+  },
+  {
+    "key": "night-pair",
+    "text": "ねる まえは、おやすみ"
+  },
+  {
+    "key": "night-name",
+    "text": "ねる まえは、なんて いう？"
+  }
+]

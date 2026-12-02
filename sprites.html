@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>コスミーのダンススタジオ</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:32px 5vw;background:linear-gradient(135deg,#d9f6ff,#fff4d6);color:#416b96;font-family:system-ui,sans-serif;min-height:100vh}header{max-width:1100px;margin:auto}h1{font-size:clamp(24px,4vw,40px);margin:20px 0 8px}a{color:#3977ae}p{line-height:1.8}.tools{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin:24px 0}button{border:0;border-radius:20px;padding:14px 22px;background:#ffd75e;color:#745817;font:inherit;font-weight:bold;cursor:pointer}button:focus-visible,a:focus-visible{outline:3px solid #409ddd;outline-offset:4px}main{max-width:1100px;margin:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px}.card{background:#ffffffa8;border-radius:28px;padding:12px;text-align:center;box-shadow:0 8px 24px #5694b615}.card canvas{width:100%;aspect-ratio:1}.card h2{font-size:18px;margin:6px}.card small{display:block;margin:8px;color:#7291aa}.note{font-size:14px}input{accent-color:#59add4}footer{max-width:1100px;margin:24px auto}
+</style>
+<header><a href="learn.html">← がくしゅうゲーム</a>　<a href="index.html">元素ラップ</a><h1>コスミーの ダンススタジオ</h1><p>5人でリズムに のってみよう！<br>「てびょうし」ボタンか、キーボードの矢印キーで 黄緑のコスミーが手をたたくよ。</p><div class="tools"><button id="clap">てびょうし！</button><button id="pause">いったん とめる</button><label>はやさ <input id="tempo" type="range" min="60" max="160" value="120"> <output id="bpm">120</output></label></div></header>
+<main id="crew"></main><footer class="note">各キャラ4コマのダンス＋黄緑4コマの手拍子。ゲーム内では曲のテンポと入力に連動します。</footer>
+<script src="assets/cosmii-sprites.js"></script>
+<script>
+const members=[['green','きみどり'],['red','あか'],['blue','あお'],['pink','ピンク'],['purple','むらさき']];
+const cards=members.map(([color,name])=>{const card=document.createElement('section');card.className='card';card.innerHTML=`<canvas width="384" height="384" role="img" aria-label="${name}のコスミー"></canvas><h2>${name}</h2><small>リズムダンス</small>`;crew.append(card);return{color,ctx:card.querySelector('canvas').getContext('2d'),label:card.querySelector('small')}});
+let stopped=false,time=0,last=performance.now(),tapAt=-10;
+const clap=()=>{if(!stopped)tapAt=time};document.getElementById('clap').onclick=clap;
+document.getElementById('pause').onclick=e=>{stopped=!stopped;e.target.textContent=stopped?'つづける':'いったん とめる';e.target.setAttribute('aria-pressed',stopped)};
+tempo.oninput=()=>bpm.value=tempo.value;
+addEventListener('keydown',e=>{if(e.key.startsWith('Arrow')&&e.target.tagName!=='INPUT'){e.preventDefault();if(!e.repeat)clap()}});
+function loop(now){if(!stopped)time+=(now-last)/1000;last=now;for(const c of cards){const elapsed=time-tapAt,clapping=c.color==='green'&&elapsed<.36; c.ctx.clearRect(0,0,384,384);CosmiiSprites.draw(c.ctx,c.color,0,0,384,384,{time,beat:60/+tempo.value,action:clapping?'tap':'dance',frame:clapping?[1,2,3,0][Math.min(3,Math.floor(elapsed/.09))]:undefined});c.label.textContent=clapping?'てびょうし！':'リズムダンス'}requestAnimationFrame(loop)}requestAnimationFrame(loop);
+</script></html>

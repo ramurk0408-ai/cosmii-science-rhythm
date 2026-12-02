@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>元素サイファー｜4択ラップバトル DEMO</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;800&family=Zen+Maru+Gothic:wght@700;900&family=Baloo+2:wght@800&family=Mochiy+Pop+One&display=swap" rel="stylesheet">
+<style>
+/* 黒渦騎士団 リズムバトル
+   相手が歌う → 自分がまねして返す、掛け合い型の4矢印リズムバトル。
+   歌詞は理科の問いと答え。夜の実験塔のステージ、墨の輪郭、金と紫。 */
+:root{--ink:#4665a9;--gold:#f2b52e;--vortex:#6a3fd0;--paper:#fffdf6;--L:#ff7a59;--D:#4a8fe8;--U:#f2b52e;--R:#2fb380}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#120f2e;color:#fff;font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+button{font:inherit;color:inherit;cursor:pointer}
+body{container-type:size}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.ov{position:fixed;inset:0;display:none}
+body[data-mode=title] #title,body[data-mode=select] #select,body[data-mode=result] #result,body[data-mode=over] #over,body[data-mode=pause] #pause{display:flex}
+.ink{color:#fff;-webkit-text-stroke:6px var(--ink);paint-order:stroke fill}
+
+/* タイトル */
+#title{align-items:center;justify-content:center;gap:4cqw;padding:20px;cursor:pointer}
+.logo{position:relative;transform:rotate(-4deg);text-align:center}
+.logo svg{position:absolute;left:50%;top:50%;width:min(62cqw,560px);height:min(62cqw,560px);transform:translate(-50%,-50%);animation:spin 14s linear infinite;opacity:.55;z-index:-1}
+@keyframes spin{to{transform:translate(-50%,-50%) rotate(-360deg)}}
+.logo .l1{font-weight:900;font-size:clamp(22px,4cqw,40px);color:var(--gold);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;letter-spacing:.2em}
+.logo .l2{font-weight:900;font-size:clamp(48px,10cqw,112px);line-height:1;letter-spacing:.02em;-webkit-text-stroke:10px var(--ink);paint-order:stroke fill;text-shadow:0 8px 0 var(--vortex)}
+.logo .l3{margin-top:10px;font-weight:900;font-size:clamp(14px,2.2cqw,22px);color:#cfc6ff}
+.tImg{height:min(62cqh,440px);animation:bob .6s ease-in-out infinite alternate;filter:drop-shadow(0 10px 0 rgba(0,0,0,.35))}
+@keyframes bob{to{transform:translateY(-10px) rotate(2deg)}}
+.tap{position:fixed;left:0;right:0;bottom:7cqh;text-align:center;font:900 clamp(18px,3cqw,28px) "Zen Maru Gothic";letter-spacing:.2em;animation:blink 1s steps(2) infinite;color:#ffe9a8}
+@keyframes blink{50%{opacity:.25}}
+.back{position:fixed;left:14px;top:12px;font-size:13px;color:#cfc6ff;text-decoration:none;border:1px solid #4a4290;border-radius:999px;padding:6px 12px}
+
+/* 曲えらび */
+#select{background:linear-gradient(105deg,#ffd56a 0 34%,#2a2266 34.2% 100%);align-items:stretch}
+.selL{width:34%;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:16px;overflow:hidden}
+.selL .big{position:absolute;inset:0;font:900 72px/1.05 "Zen Maru Gothic";color:rgba(22,21,43,.07);word-break:break-all;padding:10px;pointer-events:none}
+.selL img{height:min(56cqh,380px);position:relative;filter:drop-shadow(0 8px 0 rgba(0,0,0,.2))}
+.selL h2{position:absolute;top:14px;left:18px;margin:0;font-size:clamp(22px,3cqw,34px);color:var(--ink)}
+.selR{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:20px 4cqw 20px 3cqw;overflow:auto}
+.song{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;text-align:left;background:#16133f;border:3px solid #4a4290;border-radius:20px;padding:10px 18px 10px 10px;box-shadow:0 6px 0 #0b0920;transition:transform .12s}
+.song:hover,.song:focus{transform:translateX(-8px);border-color:var(--gold)}
+.song img{width:70px;height:70px;border-radius:16px;background:#2a2266}
+.song b{display:block;font-size:clamp(18px,2.4cqw,26px)}
+.song small{color:#b9b2e8;font-size:13px}
+.song .hs{text-align:right;font:800 14px Outfit,sans-serif;color:var(--gold)}
+.song .hs span{display:block;font-size:28px}
+
+/* ポーズ・ゲームオーバー */
+#pause,#over{align-items:center;justify-content:center;background:rgba(10,8,30,.75);backdrop-filter:blur(3px)}
+.panel{background:var(--paper);color:var(--ink);border:4px solid var(--ink);border-radius:24px;padding:26px 30px;text-align:center;box-shadow:0 10px 0 var(--vortex)}
+.panel h2{margin:0 0 16px;font-size:32px;font-weight:900}
+.btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.btn{border:3px solid var(--ink);border-radius:14px;padding:10px 18px;font-weight:900;font-size:17px;background:#fff;color:var(--ink);box-shadow:0 4px 0 var(--ink)}
+.btn.main{background:var(--gold)}
+#pauseBtn{position:fixed;top:12px;right:14px;width:52px;height:52px;border-radius:14px;border:3px solid #fff;background:rgba(22,21,43,.5);display:none;font:900 20px Outfit;color:#fff;z-index:5}
+body[data-mode=play] #pauseBtn{display:block}
+
+/* リザルト */
+#result{background:linear-gradient(160deg,#2a2266,#120f2e);align-items:stretch;padding:2cqh 3cqw;gap:3cqw;overflow:auto}
+.rL{flex:1.1;display:flex;flex-direction:column;gap:1.2cqh;min-width:0}
+.rL h1{margin:0;font-size:clamp(34px,6cqw,64px);font-weight:900;color:var(--gold);-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;transform:rotate(-3deg);transform-origin:left}
+.rsong{font-weight:900;color:#cfc6ff}
+.stats{background:#0d0b26;border:3px solid #4a4290;border-radius:20px;padding:12px 18px;display:grid;grid-template-columns:1fr auto;gap:2px 24px;font-weight:900;font-size:clamp(16px,2.2cqw,22px)}
+.stats span:nth-child(even){font-family:Outfit,sans-serif;text-align:right}
+.score{font:800 clamp(30px,5cqw,52px) Outfit,sans-serif;color:#7fd3ff;letter-spacing:.06em;background:#0d0b26;border:3px solid #4a4290;border-radius:16px;padding:4px 16px;text-align:right}
+.rR{flex:1;display:flex;flex-direction:column;align-items:center;gap:1.4cqh;min-width:0}
+.rank{font:800 clamp(80px,14cqw,150px)/1 Outfit,sans-serif;-webkit-text-stroke:8px var(--ink);paint-order:stroke fill;transform:rotate(-8deg) scale(0);transition:transform .45s cubic-bezier(.2,1.6,.4,1)}
+.rank.show{transform:rotate(-8deg) scale(1)}
+.memo{background:var(--paper);color:var(--ink);border:3px solid var(--ink);border-radius:16px;padding:10px 14px;font-size:14px;width:100%;max-height:34cqh;overflow:auto}
+.memo h3{margin:0 0 4px;font-size:15px}
+.memo div{padding:3px 0;border-bottom:1px dashed #d9d6ea}
+.memo b{color:#6a3fd0}
+</style>
+<link rel="stylesheet" href="assets/cosmii-theme.css">
+<link rel="stylesheet" href="assets/toon-theme.css">
+<link rel="stylesheet" href="assets/pop-text.css">
+<link rel="stylesheet" href="assets/simple-screens.css">
+<style>.song .hs span.quiz-best{display:block;margin-top:6px;font:900 12px/1.4 "Zen Maru Gothic",sans-serif;color:#c35d98;text-shadow:none;max-width:9em;margin-left:auto}.memo .again{color:#c35d98}</style>
+
+</head>
+<body data-mode="title">
+<canvas id="cv"></canvas>
+<button id="pauseBtn" aria-label="ポーズ">II</button>
+
+<div class="ov" id="title">
+  <div class="logo">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 20m0-2a2 2 0 1 1-2 2 5 5 0 0 1 5-5 8 8 0 0 1 8 8 11 11 0 0 1-11 11A14 14 0 0 1 6 20 17 17 0 0 1 23 3" fill="none" stroke="#6a3fd0" stroke-width="2.4" stroke-linecap="round"/></svg>
+    <div class="l1">COSMII / PLAYABLE DEMO</div>
+    <div class="l2"><span>元素</span><br>サイファー<span class="logo-bang">!</span></div>
+    <div class="l3">― リズムで覚える 10元素バトル ―</div>
+  </div>
+  <div class="title-crew fullbody-crew"><span class="crew-sticker">LET’S LEARN!</span><img class="crew-green" src="assets/toon/cosmii-green.png" alt="黄緑のコスミー"><img class="crew-red" src="assets/toon/cosmii-red.png" alt="赤のコスミー"><img class="crew-pink" src="assets/toon/cosmii-pink.png" alt="ピンクのコスミー"><img class="crew-blue" src="assets/toon/cosmii-blue.png" alt="青のコスミー"><img class="crew-purple" src="assets/toon/cosmii-purple.png" alt="紫のコスミー"></div>
+  <div class="title-tag">ほにゃほにゃ歌うコスミーと、4択でバトル。</div><div class="tap">タップして はじめる</div>
+</div>
+
+<div class="ov" id="select">
+  <div class="selL">
+    <div class="big">リズム バトル リズム バトル リズム バトル リズム</div>
+    <h2><small>ELEMENT CYPHER</small>あそぶ準備</h2>
+    <img src="assets/toon/cosmii-green.png" alt="">
+  </div>
+  <div class="select-body"><div class="select-heading"><span>DEMO PLAY</span><small>10元素・約85秒・非言語ボーカル</small></div><div class="selR" id="songs"></div><div class="controls-hint">操作： ← ↓ ↑ → ／ D F J K　・　タッチ：画面を4つに分けてタップ</div></div>
+</div>
+
+<div class="ov" id="pause"><div class="panel"><h2>ポーズ</h2><div class="btns"><button class="btn main" id="pResume">つづける</button><button class="btn" id="pRetry">やりなおす</button><button class="btn" id="pQuit">あそぶ準備</button></div></div></div>
+<div class="ov" id="over"><div class="panel"><h2>黒渦に のまれた…！</h2><p style="margin:-6px 0 16px">相手のまねを よく見て、もう一回！</p><div class="btns"><button class="btn main" id="oRetry">もう一回</button><button class="btn" id="oQuit">あそぶ準備</button></div></div></div>
+
+<div class="ov" id="result">
+  <div class="rL">
+    <h1>RESULTS!</h1>
+    <div class="rsong" id="rSong"></div>
+    <div class="stats" id="rStats"></div>
+    <div class="score" id="rScore">0000000</div>
+    <div class="btns" style="justify-content:flex-start"><button class="btn main" id="rRetry">もう一回</button><button class="btn" id="rSel">あそぶ準備</button></div>
+  </div>
+  <div class="rR">
+    <img class="result-cosmii" src="assets/toon/cosmii-green.png" alt="コスミー"><div class="rank" id="rRank">S</div>
+    <div class="memo" id="rMemo"></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const clamp01=v=>Math.max(0,Math.min(1,v));
+const COL=['#f57ab4','#44bded','#8cc94d','#f4bd42'],LIGHT=['#ffd0ee','#c5faff','#e7ffac','#fff0b1'];
+const KEYS={ArrowLeft:0,ArrowDown:1,ArrowUp:2,ArrowRight:3,d:0,f:1,j:2,k:3};
+// [窓(秒), 名前, 色, 点, 体力]
+const WIN=[[0.045,'ぴったり！','#ffd56a',350,0.025],[0.09,'いいね！','#7fd3ff',200,0.018],[0.135,'おしい','#b8f08f',100,0.006],[0.16,'ずれた','#ff9e7a',50,0]];
+const WNAME=['ぴったり','いいね','おしい','ずれた'];
+
+/* ===== 曲 ===== 16文字＝2小節（8分音符）。L D U R＝矢印、=＝のばす、-＝休み */
+const PATS=['L-D-U-R-L-D-U---','L-L-D-D-U-R-U---','L-D-UUR-L-D-R---','U===D-L-R-U-D---','L-R-L-R-D-D-U===','LDUR-L-R-UDLR---','R===L===D-U-R---','LDLDURUR-L-R-U--','D-DUL-R-DDUUR==='];
+const SONGS=[];
+const PROG=[[0,0],[9,1],[5,0],[7,0]];   // [半音, 0=長 1=短]  I-vi-IV-V
+function chordAt(song,beatIdx){const c=PROG[Math.floor(Math.max(0,beatIdx)/4)%4];return{f:song.root*Math.pow(2,c[0]/12),minor:c[1]}}
+function laneFreq(song,beatIdx,lane){const c=chordAt(song,beatIdx);return c.f*2*[1,c.minor?1.189:1.26,1.5,2][lane]}
+
+function buildChart(song,diff){
+  const beat=60/song.bpm,notes=[],opp=[],phrases=[];
+  song.pats.forEach((pi,i)=>{
+    const pat=PATS[pi],cb=4+i*16,rb=cb+8;
+    phrases.push({who:'opp',t0:cb*beat,t1:(cb+8)*beat,text:song.lines[i][0]});
+    phrases.push({who:'pl',t0:rb*beat,t1:(rb+8)*beat,text:song.lines[i][1]});
+    for(let k=0;k<16;k++){const lane='LDUR'.indexOf(pat[k]);if(lane<0)continue;let h=0;while(pat[k+1+h]==='=')h++;
+      const len=h?(h+1)*beat/2-0.06:0;
+      opp.push({t:(cb+k/2)*beat,b:cb+k/2,lane,len,fired:false});
+      if(diff==='easy'&&k%2)continue;
+      notes.push({t:(rb+k/2)*beat,b:rb+k/2,lane,len,done:false,holding:false})}
+  });
+  const total=4+song.pats.length*16+4;
+  return{beat,notes,opp,phrases,total,end:total*beat};
+}
+
+/* ===== 保存 ===== */
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const calib=store.get('kkd_calib',0);
+let best=store.get('kkb_best',{}),diff='normal';   // 難易度は 分けない（いつも この 譜面）
+
+/* ===== 音 ===== */
+let ac=null,noise=null;
+function ensureAudio(){if(!ac){ac=new (window.AudioContext||window.webkitAudioContext)();noise=ac.createBuffer(1,ac.sampleRate*0.3,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1}if(ac.state==='suspended')ac.resume()}
+const outLat=()=>ac?(ac.outputLatency||0)+(ac.baseLatency||0):0;
+function env(gn,t,a,p,d){gn.gain.setValueAtTime(0.0001,t);gn.gain.exponentialRampToValueAtTime(p,t+a);gn.gain.exponentialRampToValueAtTime(0.0001,t+a+d)}
+function osc(dest,t,f,type,p,d,a=0.005){const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.connect(g).connect(dest);env(g,t,a,p,d);o.start(t);o.stop(t+a+d+0.05);return o}
+function kick(dest,t){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(160,t);o.frequency.exponentialRampToValueAtTime(42,t+0.14);o.connect(g).connect(dest);env(g,t,0.003,0.9,0.24);o.start(t);o.stop(t+0.3)}
+function nz(dest,t,ftype,ff,p,d){const s=ac.createBufferSource();s.buffer=noise;const f=ac.createBiquadFilter();f.type=ftype;f.frequency.value=ff;const g=ac.createGain();s.connect(f).connect(g).connect(dest);env(g,t,0.002,p,d);s.start(t);s.stop(t+d+0.05)}
+const snare=(d,t)=>{nz(d,t,'bandpass',1800,0.45,0.14);osc(d,t,190,'triangle',0.25,0.08)};
+const hat=(d,t,v=0.08)=>nz(d,t,'highpass',8000,v,0.04);
+const wood=(d,t,v=0.35)=>{osc(d,t,1700,'square',v*0.25,0.035,0.001);osc(d,t,850,'sine',v,0.06,0.001)};
+// 歌声：すくい上げ＋ビブラート＋フォルマント
+function voice(dest,t,f,dur,who){
+  const o=ac.createOscillator(),lfo=ac.createOscillator(),lg=ac.createGain(),bp=ac.createBiquadFilter(),g=ac.createGain();
+  o.type=who==='opp'?'sawtooth':'square';o.frequency.setValueAtTime(f*0.92,t);o.frequency.exponentialRampToValueAtTime(f,t+0.05);
+  lfo.frequency.value=5.5;lg.gain.value=f*0.012;lfo.connect(lg).connect(o.frequency);
+  bp.type='bandpass';bp.frequency.value=who==='opp'?850:1300;bp.Q.value=2.2;
+  o.connect(bp).connect(g).connect(dest);
+  const v=who==='opp'?0.32:0.26;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(v,t+0.015);g.gain.setValueAtTime(v,t+dur);g.gain.exponentialRampToValueAtTime(0.0001,t+dur+0.09);
+  o.start(t);lfo.start(t);o.stop(t+dur+0.12);lfo.stop(t+dur+0.12);
+  return{g,o,lfo};
+}
+function cutVoice(h){if(!h)return;const t=ac.currentTime;try{h.g.gain.cancelScheduledValues(t);h.g.gain.setValueAtTime(0.2,t);h.g.gain.exponentialRampToValueAtTime(0.0001,t+0.06);h.o.stop(t+0.08);h.lfo.stop(t+0.08)}catch(e){}}
+function bus(v){const b=ac.createGain();b.gain.value=v;b.connect(ac.destination);return b}
+
+/* ===== キャラ（相手は自作の絵をコードで描く） ===== */
+const art={};for(const name of ['green','red','pink','blue','purple']){art[name]=new Image();art[name].src=`assets/toon/cosmii-${name}.png`}
+const stage=new Image();stage.src='assets/toon/classroom.png';
+const opponentArt=kind=>art[{pendulum:'pink',drop:'blue',vortex:'purple',spark:'red'}[kind]];
+const knight=new Image();knight.src='assets/toon/cosmii-green.png';
+const cv=$('#cv');let g=cv.getContext('2d'),W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR)}
+addEventListener('resize',resize);resize();
+function text(t,x,y,font,fill,align='center',stroke=0){g.font=font;g.textAlign=align;g.textBaseline='middle';if(stroke){g.lineJoin='round';g.lineWidth=stroke;g.strokeStyle='#4665a9';g.strokeText(t,x,y)}g.fillStyle=fill;g.fillText(t,x,y)}
+function drawOpp(kind,s,open,time,bpm){
+  const im=opponentArt(kind);if(!im.complete||!im.naturalWidth)return;
+  g.drawImage(im,-s*.66,-s*1.26,s*1.32,s*1.32);
+}
+function iconOf(kind){return opponentArt(kind)}
+function coverImage(im){
+  if(!im.complete||!im.naturalWidth)return false;
+  const scale=Math.max(W/im.naturalWidth,H/im.naturalHeight);
+  g.drawImage(im,(W-im.naturalWidth*scale)/2,(H-im.naturalHeight*scale)/2,im.naturalWidth*scale,im.naturalHeight*scale);return true;
+}
+/* ===== 状態 ===== */
+let mode='title',song=SONGS[0],P=null;
+function setMode(m){mode=m;document.body.dataset.mode=m}
+const held=[false,false,false,false];
+
+function startSong(s){
+  ensureAudio();song=s;if(P&&P.bus)P.bus.disconnect();
+  const C=buildChart(s,diff),beat=C.beat;
+  P={...C,t0:ac.currentTime+1.0,bus:bus(0.9),health:0.5,score:0,combo:0,maxCombo:0,cnt:[0,0,0,0],miss:0,broke:0,
+     pops:[],sparks:[],strumFlash:[0,0,0,0].map(()=>-9),oppFlash:[0,0,0,0].map(()=>-9),pl:{lane:-1,t:-9,miss:-9,hold:false},op:{lane:-1,t:-9,hold:0},
+     holdNote:[null,null,null,null],vo:[null,null,null,null],cam:0,ended:false,lastHitLane:2};
+  const b=P.bus,t0=P.t0;
+  for(let i=0;i<C.total;i++){const t=t0+i*beat;
+    if(i<4){wood(b,t,i===3?0.5:0.35);continue}
+    if(i>=C.total-4){if(i===C.total-4){kick(b,t);const c=chordAt(s,i);[1,1.26,1.5,2].forEach(r=>osc(b,t,c.f*2*r,'triangle',0.08,1.6,0.01))}continue}
+    kick(b,t);if(i%2)snare(b,t);hat(b,t);hat(b,t+beat/2,0.05);
+    const c=chordAt(s,i-4);
+    for(let k=0;k<2;k++)osc(b,t+k*beat/2,c.f/2*(k?2:1),'triangle',0.22,beat*0.4,0.01);
+    if((i-4)%4===0)[1,c.minor?1.189:1.26,1.5].forEach(r=>osc(b,t,c.f*r,'sine',0.05,beat*3.6,0.08));
+  }
+  for(const n of C.opp)voice(b,t0+n.t,laneFreq(s,n.b-4,n.lane),n.len||0.16,'opp');
+  setMode('play');
+}
+const heard=()=>ac.currentTime-outLat()-P.t0;
+const judgeTime=()=>heard()-calib;
+
+function press(lane){
+  held[lane]=true;
+  if(mode!=='play'||!P||P.ended)return;
+  P.strumFlash[lane]=-1;   // 押しているあいだ
+  const t=judgeTime();let bn=null,bd=1e9;
+  for(const n of P.notes){if(n.t-t>0.2)break;if(n.done||n.lane!==lane)continue;const d=Math.abs(t-n.t);if(d<=0.16&&d<bd){bd=d;bn=n}}
+  if(!bn)return;   // から押しはペナルティなし
+  const wi=WIN.findIndex(w=>bd<=w[0]),w=WIN[wi];
+  bn.done=true;P.cnt[wi]++;P.score+=w[3];P.health=Math.min(1,P.health+w[4]);P.combo++;P.maxCombo=Math.max(P.maxCombo,P.combo);
+  P.pops.push({text:w[1],color:w[2],born:performance.now()});
+  P.strumFlash[lane]=performance.now();P.pl={lane,t:performance.now(),miss:P.pl.miss,hold:bn.len>0};P.lastHitLane=lane;
+  cutVoice(P.vo[lane]);P.vo[lane]=voice(P.bus,ac.currentTime,laneFreq(song,bn.b-4,lane),bn.len?bn.t+bn.len-t:0.16,'pl');
+  for(let i=0;i<8;i++)P.sparks.push({lane,a:Math.random()*6.28,v:120+Math.random()*160,born:performance.now()});
+  if(bn.len){bn.holding=true;P.holdNote[lane]=bn}
+}
+function release(lane){
+  held[lane]=false;
+  if(!P||P.ended)return;
+  if(P.strumFlash[lane]===-1)P.strumFlash[lane]=-9;
+  const n=P.holdNote[lane];if(!n)return;
+  P.holdNote[lane]=null;n.holding=false;P.pl.hold=false;
+  if(judgeTime()<n.t+n.len-0.12){cutVoice(P.vo[lane]);P.broke++;P.combo=0;P.health-=0.03;P.pops.push({text:'とぎれた',color:'#ff9e7a',born:performance.now()})}
+  else{P.score+=100}
+}
+function autoJudge(){
+  const t=judgeTime(),now=performance.now();
+  for(let l=0;l<4;l++){const n=P.holdNote[l];if(n&&t>=n.t+n.len){P.holdNote[l]=null;n.holding=false;P.pl.hold=false;P.score+=100}}
+  for(const n of P.notes){if(n.t>t)break;if(n.done)continue;
+    if(t-n.t>0.16){n.done=true;P.miss++;P.combo=0;P.health-=diff==='easy'?0.035:0.05;P.pl.miss=now;P.pops.push({text:'ミス',color:'#c58bff',born:now});
+      osc(P.bus,ac.currentTime,110,'sawtooth',0.1,0.18)}}
+  const st=heard();
+  for(const n of P.opp){if(n.t>st)break;if(n.fired)continue;n.fired=true;P.op={lane:n.lane,t:now,hold:n.len};P.oppFlash[n.lane]=now}
+  if(P.health<=0&&!P.ended){P.ended=true;P.bus.disconnect();setMode('over')}
+}
+
+/* ===== 描画 ===== */
+const ROT=[-Math.PI/2,Math.PI,0,Math.PI/2];
+function arrow(x,y,s,lane,fill,stroke,lw){
+  g.save();g.translate(x,y);g.rotate(ROT[lane]);g.beginPath();
+  const p=[[0,-0.5],[0.48,-0.02],[0.2,-0.02],[0.2,0.46],[-0.2,0.46],[-0.2,-0.02],[-0.48,-0.02]];
+  p.forEach(([a,b],i)=>i?g.lineTo(a*s,b*s):g.moveTo(a*s,b*s));g.closePath();
+  g.lineJoin='round';g.lineWidth=lw;g.strokeStyle=stroke;g.stroke();g.fillStyle=fill;g.fill();g.restore();
+}
+function poseT(p,now,dur=0.35){return p.hold?1:clamp01(1-(now-p.t)/1000/dur)}
+function applyPose(lane,k,s){
+  if(lane===0){g.translate(-s*0.08*k,0);g.rotate(-0.12*k)}
+  else if(lane===3){g.translate(s*0.08*k,0);g.rotate(0.12*k)}
+  else if(lane===2){g.scale(1-0.04*k,1+0.1*k)}
+  else if(lane===1){g.scale(1+0.08*k,1-0.1*k)}
+}
+function drawStage(st,beatPulse,barPulse){
+  g.fillStyle='#a5dcf8';g.fillRect(-W,-H,W*3,H*3);coverImage(stage);
+  g.fillStyle='rgba(238,251,255,.04)';g.fillRect(0,0,W,H);
+  g.globalAlpha=.035+.045*beatPulse;g.fillStyle=COL[P.lastHitLane];
+  for(const lx of [.22,.78]){g.beginPath();g.moveTo(W*lx,0);g.lineTo(W*(lx-.14),H);g.lineTo(W*(lx+.14),H);g.fill()}g.globalAlpha=1;
+  for(const x of [.23,.75]){g.fillStyle='rgba(66,119,181,.12)';g.beginPath();g.ellipse(W*x,H*.81,W*.12,H*.025,0,0,7);g.fill()}
+}
+function playFrame(){
+  if(!P.ended)autoJudge();
+  const now=performance.now(),st=heard(),beat=P.beat,bi=Math.floor(st/beat),bp=Math.exp(-Math.max(0,st-bi*beat)*7),barP=bi%4===0?bp:0;
+  // カメラ：歌っている方へ
+  const ph=P.phrases.find(p=>st>=p.t0&&st<p.t1);const tgt=ph?(ph.who==='opp'?1:-1):0;P.cam+=(tgt-P.cam)*0.05;
+  g.save();const z=1+0.025*barP;g.translate(W/2,H/2);g.scale(z,z);g.translate(-W/2+P.cam*W*0.03,-H/2);
+  drawStage(st,bp,barP);
+  // 相手
+  const os=Math.min(H*0.40,W*0.29),ok=poseT({t:P.op.t},now,0.3+P.op.hold);
+  g.save();g.translate(W*0.23,H*0.84);g.scale(1,1-0.03*bp);applyPose(P.op.lane,ok,os);drawOpp(song.opp,os,ok,st,song.bpm);g.restore();
+  // 自分
+  if(knight.complete&&knight.naturalWidth){const kh=Math.min(H*0.58,W*0.43),kw=kh*knight.naturalWidth/knight.naturalHeight,pk=poseT(P.pl,now),miss=clamp01(1-(now-P.pl.miss)/400);
+    g.save();g.translate(W*0.75,H*0.88);g.scale(1,1-0.03*bp);applyPose(P.pl.lane,pk,kh);if(miss){g.translate((Math.random()-0.5)*8,0);g.filter='grayscale(.7) brightness(.7) hue-rotate(220deg)'}
+    g.drawImage(knight,-kw/2,-kh,kw,kh);g.filter='none';g.restore()}
+  g.restore();
+  // 歌詞は狭い画面でも全文を折り返して表示する。
+  if(ph){
+    const isO=ph.who==='opp',portrait=W<H,fs=Math.max(15,Math.min(24,W*.022));
+    const bw=portrait?W-32:Math.min(W*.46,620),x0=portrait?16:(isO?W*.26:W*.70)-bw/2,by=portrait?H*.30:(isO?H*.30:Math.max(H*.20,92));   // 横長スマホでも スコア表示と かさならない
+    g.font=`900 ${fs}px "Zen Maru Gothic",sans-serif`;
+    const lines=[];let line='';for(const char of ph.text){if(g.measureText(line+char).width>bw-30&&line){lines.push(line);line=''}line+=char}if(line)lines.push(line);
+    const lh=fs*1.5,bh=lines.length*lh+22;
+    g.fillStyle=isO?'#ffe6f4':'#fff4cf';g.strokeStyle=isO?'#ff49b8':'#527bc2';g.lineWidth=4;g.beginPath();g.roundRect(x0,by,bw,bh,5);g.fill();g.stroke();
+    text(isO?song.oppName+' / LISTEN':'コスミー / YOUR TURN',x0+8,by-13,'900 12px Outfit,"Zen Maru Gothic",sans-serif',isO?'#ff8ed0':'#c4ff57','left',4);
+    lines.forEach((line,i)=>text(line,x0+bw/2,by+11+lh*(i+.5),`900 ${fs}px "Zen Maru Gothic",sans-serif`,isO?'#fff4cf':'#4776b8'));
+    g.fillStyle=isO?'#ff49b8':'#a8f52a';g.fillRect(x0,by+bh+6,bw*clamp01((st-ph.t0)/(ph.t1-ph.t0)),4);
+  }
+  // 相手のレーン（左上・下から上へ）
+  const os2=Math.max(26,Math.min(40,W*0.03)),ox=16+os2/2,oy=H*0.16;
+  for(let l=0;l<4;l++){const f=clamp01(1-(now-P.oppFlash[l])/180);arrow(ox+l*os2*1.15,oy,os2,l,f?COL[l]:'#8d8bb0','#4665a9',3)}
+  for(const n of P.opp){const dt=n.t-st;if(dt>1.2)break;if(n.t+n.len<st)continue;const x=ox+n.lane*os2*1.15,sp=H*0.32/1.2;
+    if(n.len){const y1=oy+Math.max(0,dt)*sp,y2=oy+(dt+n.len)*sp;g.fillStyle=COL[n.lane];g.globalAlpha=0.7;g.fillRect(x-os2*0.13,Math.min(y1,y2),os2*0.26,Math.abs(y2-y1));g.globalAlpha=1}
+    if(dt>=0)arrow(x,oy+dt*sp,os2,n.lane,COL[n.lane],'#4665a9',3)}
+  // 自分のレーン（下・上から下へ）
+  const portrait=W<H,s=Math.min(W*(portrait?0.16:0.1),H*(window.TOUCH?.17:0.13),104),gap=portrait||window.TOUCH?W/4:s*1.18,sx=W/2-gap*1.5,sy=H-s*0.85,spd=(sy+s)/1.25;
+  for(let l=0;l<4;l++){const x=sx+l*gap,f=P.strumFlash[l],pressed=held[l],fk=f>0?clamp01(1-(now-f)/160):0;
+    if(fk>0){g.globalAlpha=fk;g.fillStyle=COL[l];g.beginPath();g.arc(x,sy,s*0.75,0,7);g.fill();g.globalAlpha=1}
+    const q=window.tapSquish?tapSquish(l):[pressed?0.9:1,pressed?0.9:1];g.save();g.translate(x,sy+s*.5);g.scale(q[0],q[1]);g.translate(0,-s*.5);   // ぷにっ（下の ふちを 支点に つぶれる）
+    arrow(0,0,s,l,fk>0?LIGHT[l]:pressed?'#b9b7d6':'#9d9bc0','#4665a9',Math.max(4,s*0.07));g.restore()}
+  for(const n of P.notes){const dt=n.t-st;if(dt>1.4)break;const x=sx+n.lane*gap;
+    if(n.len&&(!n.done||n.holding)){const yh=n.holding?sy:sy-dt*spd,ye=sy-(dt+n.len)*spd;if(ye<sy){g.fillStyle=COL[n.lane];g.strokeStyle='#4665a9';g.lineWidth=3;g.beginPath();g.roundRect(x-s*0.14,ye,s*0.28,Math.max(0,yh-ye),s*0.14);g.fill();g.stroke()}}
+    if(n.done)continue;arrow(x,sy-dt*spd,s,n.lane,COL[n.lane],'#4665a9',Math.max(4,s*0.07))}
+  P.sparks=P.sparks.filter(p=>now-p.born<350);
+  for(const p of P.sparks){const k=(now-p.born)/350,x=sx+p.lane*gap+Math.cos(p.a)*p.v*k*0.4,y=sy+Math.sin(p.a)*p.v*k*0.4;g.globalAlpha=1-k;g.fillStyle=LIGHT[p.lane];g.beginPath();g.arc(x,y,s*0.07*(1-k)+2,0,7);g.fill();g.globalAlpha=1}
+  // 判定とコンボ
+  P.pops=P.pops.filter(p=>now-p.born<550);const pp=P.pops[P.pops.length-1];
+  if(pp){const k=(now-pp.born)/550,sc=1+0.25*Math.max(0,1-k*6);g.globalAlpha=1-Math.max(0,k-0.6)/0.4;text(pp.text,W/2,sy-s*1.55-k*16,`900 ${Math.round(s*0.42*sc)}px "Zen Maru Gothic",sans-serif`,pp.color,'center',7);g.globalAlpha=1}
+  if(P.combo>=5)text(P.combo+' コンボ',W/2,sy-s*1.05,`800 ${Math.round(s*0.28)}px Outfit,"Zen Maru Gothic",sans-serif`,'#fff','center',6);
+  // 体力バー（綱引き）
+  const hx=W*0.3,hw=W*0.4,hy=26,hh=14,hp=clamp01(P.health),bx=hx+hw*(1-hp);
+  g.fillStyle='#4665a9';g.beginPath();g.roundRect(hx-4,hy-4,hw+8,hh+8,10);g.fill();
+  g.fillStyle='#6a3fd0';g.fillRect(hx,hy,hw*(1-hp),hh);g.fillStyle='#a8f52a';g.fillRect(bx,hy,hw*hp,hh);
+  const ib=1+0.12*bp,ir=22;
+  g.save();g.translate(bx-ir,hy+hh/2);g.scale(ib,ib);g.fillStyle='#2a2266';g.strokeStyle='#4665a9';g.lineWidth=3;g.beginPath();g.arc(0,0,ir,0,7);g.fill();g.stroke();g.clip();g.drawImage(iconOf(song.opp),-ir,-ir,ir*2,ir*2);g.restore();
+  g.save();g.translate(bx+ir,hy+hh/2);g.scale(ib,ib);g.fillStyle='#edf7ff';g.strokeStyle='#4665a9';g.lineWidth=3;g.beginPath();g.arc(0,0,ir,0,7);g.fill();g.stroke();g.clip();
+  if(knight.complete&&knight.naturalWidth){const iw=ir*2;g.drawImage(knight,-iw/2,-ir,iw,iw)}
+  if(hp<0.2){g.fillStyle='rgba(106,63,208,.45)';g.fillRect(-ir,-ir,ir*2,ir*2)}g.restore();
+  // バーの 下の スコア・ミス・コンボの 行は 出さない（画面の 文字は 最小限に。スコアは リザルトで）
+  // カウントダウン
+  if(st<4*beat&&st>-0.2){const i=Math.floor(st/beat),k=st/beat-i;if(i>=0)text(['3','2','1','ゴー！'][i],W/2,H*0.42,`900 ${Math.round(Math.min(W,H)*0.16*(1.2-0.2*k))}px "Zen Maru Gothic",Outfit,sans-serif`,i===3?'#ffe066':'#fff','center',10)}
+  // 進み具合
+  g.fillStyle='rgba(255,255,255,.15)';g.fillRect(0,H-4,W,4);g.fillStyle='#f2b52e';g.fillRect(0,H-4,W*clamp01(st/P.end),4);
+  if(st>P.end+0.3&&!P.ended)finish();
+}
+function idleFrame(t){
+  g.fillStyle='#83baf7';g.fillRect(0,0,W,H);coverImage(stage);
+  g.fillStyle='rgba(215,242,255,.04)';g.fillRect(0,0,W,H);
+}
+function frame(){
+  requestAnimationFrame(frame);
+  g.setTransform(DPR,0,0,DPR,0,0);
+  if((mode==='play'||mode==='pause'||mode==='over')&&P)playFrame();else idleFrame(performance.now()/1000);
+}
+
+/* ===== リザルト ===== */
+function finish(){
+  P.ended=true;const finishedBus=P.bus;setTimeout(()=>finishedBus.disconnect(),1500);
+  const total=P.notes.length,wsum=P.cnt[0]+P.cnt[1]*0.75+P.cnt[2]*0.4+P.cnt[3]*0.15,acc=total?wsum/total:0;
+  const rank=acc>=0.95&&P.miss===0?'S':acc>=0.9?'A':acc>=0.78?'B':acc>=0.6?'C':'D',rc={S:'#ffe066',A:'#7fd3ff',B:'#b8f08f',C:'#ffb38a',D:'#c58bff'}[rank];
+  const key=song.id+'_'+diff,prev=best[key];if(!prev||P.score>prev.score){best[key]={score:P.score,rank};store.set('kkb_best',best)}
+  $('#rSong').textContent=`${song.title}（${song.unit}）・ 正確さ ${(acc*100).toFixed(1)}%`;
+  const rows=[['ノーツ',total],['最大コンボ',P.maxCombo],['ぴったり！',P.cnt[0]],['いいね！',P.cnt[1]],['おしい',P.cnt[2]],['ずれた',P.cnt[3]],['ミス',P.miss+(P.broke?`（とぎれ ${P.broke}）`:'')]];
+  const cols=['#fff','#fff','#ffd56a','#7fd3ff','#b8f08f','#ff9e7a','#c58bff'];
+  $('#rStats').innerHTML=rows.map(([a,b],i)=>`<span style="color:${cols[i]}">${a}</span><span style="color:${cols[i]}">${b}</span>`).join('');
+  $('#rMemo').innerHTML='<h3>📓 きょうの理科メモ</h3>'+song.lines.map(([q,a])=>`<div>${q} → <b>${a}</b></div>`).join('');
+  const rk=$('#rRank');rk.textContent=rank;rk.style.color=rc;rk.classList.remove('show');
+  setMode('result');
+  const t0=performance.now(),target=P.score;
+  (function count(){const k=clamp01((performance.now()-t0)/1200);$('#rScore').textContent=String(Math.round(target*k)).padStart(7,'0');if(k<1)requestAnimationFrame(count);else rk.classList.add('show')})();
+}
+
+/* ===== 画面 ===== */
+function renderSelect(){
+  $('#songs').innerHTML=SONGS.map((s,i)=>{const b=best[s.id+'_'+diff];
+    return`<button class="song" data-i="${i}"><img src="${iconOf(s.opp).src}" alt=""><span><em class="track-no">TRACK 0${i+1}</em><b>${s.title}</b><small>VS ${s.oppName} ・ ${s.unit} ・ BPM ${s.bpm}</small></span><span class="hs">ハイスコア<span>${b?b.score.toLocaleString():'---'}</span>${b?'ランク '+b.rank:''}</span></button>`}).join('');
+}
+$('#title').addEventListener('pointerdown',e=>{if(e.target.closest('a'))return;ensureAudio();renderSelect();setMode('select')});
+$('#songs').onclick=e=>{const b=e.target.closest('.song');if(b)startSong(SONGS[+b.dataset.i])};
+function toSelect(){if(P){P.ended=true;P.bus.disconnect()}if(ac&&ac.state==='suspended')ac.resume();renderSelect();setMode('select')}
+function pause(){if(mode!=='play')return;ac.suspend();setMode('pause')}
+$('#pauseBtn').addEventListener('pointerdown',e=>{e.stopPropagation();pause()});
+$('#pResume').onclick=()=>{ac.resume();setMode('play')};
+$('#pRetry').onclick=()=>{ac.resume().then(()=>startSong(song))};
+$('#pQuit').onclick=toSelect;$('#oRetry').onclick=()=>startSong(song);$('#oQuit').onclick=toSelect;
+$('#rRetry').onclick=()=>startSong(song);$('#rSel').onclick=toSelect;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+
+/* ===== 入力：画面を4つの列に分けてタップ ===== */
+const ptrLane=new Map();
+cv.addEventListener('pointerdown',e=>{if(mode!=='play')return;e.preventDefault();const l=Math.min(3,Math.floor((window.gameX?gameX(e):e.clientX)/(W/4)));ptrLane.set(e.pointerId,l);press(l)});
+for(const ev of['pointerup','pointercancel'])cv.addEventListener(ev,e=>{const l=ptrLane.get(e.pointerId);if(l==null)return;ptrLane.delete(e.pointerId);release(l)});
+addEventListener('keydown',e=>{
+  if(mode==='title'&&(e.key==='Enter'||e.key===' ')){ensureAudio();renderSelect();setMode('select');return}
+  if(e.key==='Escape'||e.key==='p'){if(mode==='play')pause();else if(mode==='pause'){ac.resume();setMode('play')}return}
+  const l=KEYS[e.key]??KEYS[e.key.toLowerCase()];if(l==null||e.repeat)return;if(mode==='play'){e.preventDefault();press(l)}});
+addEventListener('keyup',e=>{const l=KEYS[e.key]??KEYS[e.key.toLowerCase()];if(l!=null)release(l)});
+
+requestAnimationFrame(frame);
+</script>
+<script src="assets/answer-fx.js"></script>
+<script src="assets/answer-notes.js"></script>
+<script src="assets/nonverbal-voice.js"></script>
+<script src="assets/element-rap.js"></script>
+<script src="assets/element-facts.js"></script>
+<script src="assets/element-icons.js"></script>
+<script src="assets/element-meaning.js"></script>
+<script src="assets/toon-theme.js"></script>
+<script src="assets/tap-feel.js"></script>
+<script src="assets/pop-text.js"></script>
+<script src="assets/landscape.js"></script>
+<style>#elementEntry{display:none}body[data-mode=title] #elementEntry{display:block}.select-body{min-height:0}.select-heading,.controls-hint{flex-shrink:0}#songs{overflow:auto;min-height:0;justify-content:flex-start;flex:1}#songs .song{flex-shrink:0}#rapLoadStatus:empty{display:none}</style>
+</body>
+</html>

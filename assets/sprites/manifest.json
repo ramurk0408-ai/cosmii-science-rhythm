@@ -1,0 +1,74 @@
+{
+  "cellSize": 384,
+  "columns": 2,
+  "rows": 2,
+  "framesPerAction": 4,
+  "assets": {
+    "blue-dance": {
+      "sheet": "blue-dance.png",
+      "preview": "blue-dance.webp",
+      "edgeTouch": false,
+      "heightRange": [
+        318,
+        307,
+        317,
+        329
+      ]
+    },
+    "green-dance": {
+      "sheet": "green-dance.png",
+      "preview": "green-dance.webp",
+      "edgeTouch": false,
+      "heightRange": [
+        333,
+        331,
+        343,
+        345
+      ]
+    },
+    "green-tap": {
+      "sheet": "green-tap.png",
+      "preview": "green-tap.webp",
+      "edgeTouch": false,
+      "heightRange": [
+        345,
+        345,
+        345,
+        345
+      ]
+    },
+    "pink-dance": {
+      "sheet": "pink-dance.png",
+      "preview": "pink-dance.webp",
+      "edgeTouch": false,
+      "heightRange": [
+        344,
+        320,
+        345,
+        336
+      ]
+    },
+    "purple-dance": {
+      "sheet": "purple-dance.png",
+      "preview": "purple-dance.webp",
+      "edgeTouch": false,
+      "heightRange": [
+        313,
+        288,
+        307,
+        308
+      ]
+    },
+    "red-dance": {
+      "sheet": "red-dance.png",
+      "preview": "red-dance.webp",
+      "edgeTouch": false,
+      "heightRange": [
+        309,
+        299,
+        310,
+        318
+      ]
+    }
+  }
+}

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ボタンの 文字 ラボ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Mochiy+Pop+One&family=Baloo+2:wght@800&family=M+PLUS+Rounded+1c:wght@900&family=Zen+Maru+Gothic:wght@700;900&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#cfeefa;font-family:"Zen Maru Gothic",sans-serif;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+.bar{position:fixed;left:0;right:0;top:0;display:flex;gap:8px;align-items:center;padding:6px 10px;z-index:2;flex-wrap:wrap}
+.tab{border:0;border-radius:14px;background:#f5fcffee;color:#4f76aa;font:900 14px "Zen Maru Gothic";padding:8px 12px;min-height:46px;box-shadow:0 4px #7fb4dd55}
+.tab[aria-pressed=true]{background:#ffd45e;color:#7a5718}
+.grp{display:flex;gap:8px;flex-wrap:wrap}.grp+.grp{margin-left:auto}
+.desc{position:fixed;left:50%;transform:translateX(-50%);top:60px;z-index:2;width:min(760px,calc(100% - 20px));box-sizing:border-box;font:800 12px/1.35 "Zen Maru Gothic";color:#3f6da0;background:#ffffffd9;border-radius:10px;padding:4px 12px;text-align:center;pointer-events:none}
+@media (max-width:860px){.tab{font-size:12px;padding:8px 9px}.desc{font-size:11px}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div class="bar"><div class="grp" id="tabs"></div><div class="grp" id="states"></div></div>
+<div class="desc" id="desc"></div>
+<script>
+'use strict';
+// ボタンの 上に 元素記号を かさねる 見た目を くらべる。ボタンは かくさず、文字だけを 大きく のせる。
+const PATS=[
+ {name:'A ステッカー',font:'700 {px}px Fredoka',desc:'Fredoka（まんまる英字）。白い文字に レーンの 色の 太いふち＋紺の ふち。シールみたいに ぷっくり。'},
+ {name:'B ぷっくり',font:'400 {px}px "Mochiy Pop One"',desc:'Mochiy Pop One（ぽってり 太い）。レーンの 色の 文字に 白い 太ふち＋下に かげ。'},
+ {name:'C ゼリー',font:'800 {px}px "Baloo 2"',desc:'Baloo 2（まるい 太字）。ボタンより 大きく、ボタンの 上半分に かぶせる。上が 明るい グラデーション＋つやで ぷるぷる ゼリー風。'},
+ {name:'D もちもち',font:'900 {px}px "M PLUS Rounded 1c"',desc:'M PLUS Rounded（丸ゴシック 極太）。白い 文字が リズムに あわせて もちっと つぶれて はねる。'},
+];
+const STATES=[['ふつう',''],['ちかづく','near'],['こたえた','done']];
+const COL=['#f57ab4','#44bded','#8cc94d','#f4bd42'],LIGHT=['#ffd0ee','#c5faff','#e7ffac','#fff0b1'],DARK=['#b95e94','#3d8dbb','#63944f','#ae802c'];
+const SYMS=['He','B','F','Ne'],RIGHT=0;
+const cv=document.getElementById('cv'),g=cv.getContext('2d');let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR)}
+addEventListener('resize',resize);resize();
+const bg=new Image();bg.src='assets/toon/classroom.png';const hand=new Image();hand.src='assets/toon/tap-button.png';
+let pat=2,state='',pressT=-9,pressL=-1;
+const BEAT=60/122.2;
+// ボタン（本編と おなじ：レーンの 色の 角まる＋手の アイコン、矢印なし）
+function button(x,y,s,l,k){const sc=1-.1*k;g.save();g.translate(x,y);g.scale(sc,sc);g.fillStyle=COL[l];g.beginPath();g.roundRect(-s/2,-s/2,s,s,s*.2);g.fill();
+ if(hand.complete&&hand.naturalWidth)g.drawImage(hand,-s*.42,-s*.44,s*.84,s*.84);g.restore()}
+function sym(x,y,s,l,label,st,t){
+ // C ゼリーは ボタンより 大きく、ボタンの 上半分に かかる 位置（文字の まん中＝ボタンの 上の ふち あたり）
+ const big=pat===2,p=PATS[pat],px=Math.round(s*(big?(label.length>1?1.02:1.22):(label.length>1?.62:.78))),font=p.font.replace('{px}',px),ty=big?-s*.42:0;
+ const done=st==='done',right=done&&l===RIGHT,wrong=done&&l!==RIGHT,near=st==='near'?.5+.5*Math.sin(t*10):0;
+ g.save();g.translate(x,y+ty);g.font=font;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.miterLimit=2;
+ const mainCol=right?'#7bd23a':wrong?'#c9c2db':COL[l];   // まちがいは うすい グレーで（すけさせると 線が にごる）
+ if(pat===0){ // ステッカー
+  if(near){g.shadowColor=COL[l];g.shadowBlur=24*near}
+  g.lineWidth=px*.42;g.strokeStyle=wrong?'#9a8cc0':'#4665a9';g.strokeText(label,0,0);g.shadowBlur=0;
+  g.lineWidth=px*.26;g.strokeStyle=mainCol;g.strokeText(label,0,0);
+  g.fillStyle=wrong?'#f1eef7':'#fff';g.fillText(label,0,0);
+ }else if(pat===1){ // ぷっくり
+  g.lineWidth=px*.34;g.strokeStyle='#4665a955';g.strokeText(label,0,px*.08);
+  if(near){g.shadowColor=COL[l];g.shadowBlur=24*near}
+  g.lineWidth=px*.3;g.strokeStyle='#fff';g.strokeText(label,0,0);g.shadowBlur=0;
+  g.fillStyle=right?'#5cb82a':wrong?'#9a8cc0':DARK[l];g.fillText(label,0,0);
+ }else if(pat===2){ // ゼリー
+  if(near){g.shadowColor=COL[l];g.shadowBlur=24*near}
+  g.lineWidth=px*.22;g.strokeStyle=wrong?'#9a8cc0':'#4665a9';g.strokeText(label,0,0);g.shadowBlur=0;
+  const gr=g.createLinearGradient(0,-px*.5,0,px*.5);gr.addColorStop(0,'#fff');gr.addColorStop(.45,right?'#c8f59a':wrong?'#ddd6ee':LIGHT[l]);gr.addColorStop(1,mainCol);
+  g.fillStyle=gr;g.fillText(label,0,0);
+  g.save();g.globalAlpha*=.85;g.fillStyle='#fff';g.beginPath();g.ellipse(-px*.18*label.length,-px*.24,px*.12,px*.06,-.4,0,7);g.fill();g.restore();
+ }else{ // もちもち：拍に あわせて つぶれる
+  const ph=(t/BEAT)%1,sq=Math.exp(-ph*8);g.scale(1+.1*sq,1-.12*sq);g.translate(0,px*.05*sq);
+  if(near){g.shadowColor=COL[l];g.shadowBlur=24*near}
+  g.lineWidth=px*.3;g.strokeStyle=mainCol;g.strokeText(label,0,0);g.shadowBlur=0;
+  g.lineWidth=px*.12;g.strokeStyle='#ffffffaa';g.strokeText(label,0,-px*.03);
+  g.fillStyle='#fff';g.fillText(label,0,0);
+ }
+ g.restore();
+ if(done){g.save();g.font=`900 ${Math.round(s*.34)}px "Zen Maru Gothic"`;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=6;g.strokeStyle='#fff';const m=right?'◯':'✕',mx=x+s*(pat===2?.62:.42),my=y-s*(pat===2?1.02:.48);g.strokeText(m,mx,my);g.fillStyle=right?'#5cb82a':'#9a8cc0';g.fillText(m,mx,my);g.restore()}
+}
+function frame(){
+ const now=performance.now(),t=now/1000;
+ g.setTransform(DPR,0,0,DPR,0,0);g.clearRect(0,0,W,H);
+ if(bg.complete&&bg.naturalWidth){const r=Math.max(W/bg.naturalWidth,H/bg.naturalHeight),w=bg.naturalWidth*r,h=bg.naturalHeight*r;g.drawImage(bg,(W-w)/2,(H-h)/2,w,h)}
+ g.fillStyle='#ffffff33';g.fillRect(0,0,W,H);
+ // 問い
+ const qw=Math.min(W*.7,520);g.fillStyle='#fff4cf';g.strokeStyle='#527bc2';g.lineWidth=4;g.beginPath();g.roundRect(W/2-qw/2,H*.3,qw,48,6);g.fill();g.stroke();
+ g.font='900 20px "Zen Maru Gothic"';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#4776b8';g.fillText('ヘリウムの 記号は？ 4択で 返そう！',W/2,H*.3+24);
+ // 本編と おなじ 大きさ・位置の ボタン
+ const s=Math.min(W*.16,H*.17,104),sy=H-s*.85;
+ for(let l=0;l<4;l++){const x=W/4*(l+.5),k=pressL===l?Math.max(0,1-(now-pressT)/150):0;button(x,sy,s,l,k);sym(x,sy,s,l,SYMS[l],state,t)}
+ requestAnimationFrame(frame);
+}
+cv.addEventListener('pointerdown',e=>{pressL=Math.min(3,Math.floor(e.clientX/(W/4)));pressT=performance.now()});
+// UI
+const tabs=document.getElementById('tabs'),states=document.getElementById('states'),desc=document.getElementById('desc');
+function render(){tabs.innerHTML=PATS.map((p,i)=>`<button class="tab" data-i="${i}" aria-pressed="${i===pat}">${p.name}</button>`).join('');
+ states.innerHTML=STATES.map(([n,v])=>`<button class="tab" data-s="${v}" aria-pressed="${v===state}">${n}</button>`).join('');desc.textContent=PATS[pat].desc}
+tabs.onclick=e=>{const b=e.target.closest('.tab');if(b){pat=+b.dataset.i;render()}};
+states.onclick=e=>{const b=e.target.closest('.tab');if(b){state=b.dataset.s;render()}};
+render();
+// キャンバスの 文字は フォントが とどいてから かく
+Promise.all(['700 40px Fredoka','400 40px "Mochiy Pop One"','800 40px "Baloo 2"','900 40px "M PLUS Rounded 1c"','900 20px "Zen Maru Gothic"'].map(f=>document.fonts.load(f,'HeBFNe'))).finally(()=>requestAnimationFrame(frame));
+</script>
+</body>
+</html>
